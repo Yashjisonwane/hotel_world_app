@@ -31,9 +31,12 @@ class Quotation {
   final String? createdById;
   final String? createdByEmail;
   final String status; // 'DRAFT', 'ACTIVE', 'ISSUED', 'ACCEPTED', 'REJECTED'
+  final String gstMode; // 'WITH_GST', 'WITHOUT_GST'
   final DateTime? createdAt;
   final DateTime? updatedAt;
   final List<QuotationItem> items;
+
+  bool get hasGst => gstMode != 'WITHOUT_GST' && (totalGst > 0 || items.any((it) => it.isGstAdded && (it.gstAmount > 0 || it.gstRate > 0)));
 
   Quotation({
     required this.id,
@@ -66,6 +69,7 @@ class Quotation {
     this.createdById,
     this.createdByEmail,
     this.status = 'ACTIVE',
+    this.gstMode = 'WITH_GST',
     this.createdAt,
     this.updatedAt,
     this.items = const [],
@@ -121,6 +125,7 @@ class Quotation {
       createdById: json['createdById']?.toString(),
       createdByEmail: json['createdByEmail']?.toString(),
       status: json['status']?.toString() ?? 'ACTIVE',
+      gstMode: json['gstMode']?.toString() ?? (((double.tryParse(json['totalGst']?.toString() ?? '0') ?? 0) > 0 || (json['items'] is List && (json['items'] as List).any((it) => (double.tryParse(it['gstAmount']?.toString() ?? '0') ?? 0) > 0))) ? 'WITH_GST' : 'WITHOUT_GST'),
       createdAt: json['createdAt'] != null ? DateTime.tryParse(json['createdAt'].toString()) : null,
       updatedAt: json['updatedAt'] != null ? DateTime.tryParse(json['updatedAt'].toString()) : null,
       items: parsedItems,
@@ -159,6 +164,10 @@ class Quotation {
       'createdById': createdById,
       'createdByEmail': createdByEmail,
       'status': status,
+      'gstMode': gstMode,
+      'hasGst': hasGst,
+      'gstEnabled': hasGst,
+      'showGstColumns': hasGst,
       'items': items.map((e) => e.toJson()).toList(),
     };
   }

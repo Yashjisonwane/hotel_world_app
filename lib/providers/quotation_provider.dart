@@ -307,13 +307,22 @@ class QuotationProvider extends ChangeNotifier {
     _previousChargeLabel = q.previousChargeLabel;
     _overallDiscount = q.overallDiscount;
 
+    // Correctly resolve gstMode FIRST before mapping/recalculating items!
+    final hasQuoteGst = q.gstMode == 'WITH_GST' || (q.gstMode != 'WITHOUT_GST' && (q.totalGst > 0 || (q.items.any((it) => it.isGstAdded && (it.gstAmount > 0 || it.gstRate > 0)))));
+    _gstMode = hasQuoteGst ? 'WITH_GST' : 'WITHOUT_GST';
+
     _items = q.items.map((it) {
       final copy = it.copyWith();
-      copy.recalculate();
+      if (_gstMode == 'WITHOUT_GST') {
+        copy.isGstAdded = false;
+        copy.gstRate = 0.0;
+        copy.gstAmount = 0.0;
+        copy.isGstInclusive = false;
+      }
+      copy.recalculate(overrideGstAdded: _gstMode == 'WITH_GST' ? copy.isGstAdded : false);
       return copy;
     }).toList();
 
-    _gstMode = q.totalGst > 0 ? 'WITH_GST' : 'WITHOUT_GST';
     notifyListeners();
   }
 
@@ -409,6 +418,15 @@ class QuotationProvider extends ChangeNotifier {
     _gstMode = mode;
     final shouldAdd = mode == 'WITH_GST';
     for (var it in _items) {
+      if (!shouldAdd) {
+        it.isGstAdded = false;
+        it.gstRate = 0.0;
+        it.gstAmount = 0.0;
+        it.isGstInclusive = false;
+      } else {
+        if (it.gstRate == 0) it.gstRate = 18.0;
+        it.isGstAdded = true;
+      }
       it.recalculate(overrideGstAdded: shouldAdd);
     }
     notifyListeners();
@@ -588,6 +606,7 @@ class QuotationProvider extends ChangeNotifier {
       overallDiscount: _overallDiscount,
       finalAmount: finalAmount,
       status: 'ACTIVE',
+      gstMode: _gstMode,
       items: List<QuotationItem>.from(_items),
     );
   }
@@ -612,7 +631,9 @@ class QuotationProvider extends ChangeNotifier {
     _preparedByPhone = original.preparedByPhone ?? '';
     _rateGivenBy = original.rateGivenBy ?? '';
     _rateGivenByPhone = original.rateGivenByPhone ?? '';
-    _gstMode = original.totalGst > 0 ? 'WITH_GST' : 'WITHOUT_GST';
+
+    final hasQuoteGst = original.gstMode == 'WITH_GST' || (original.gstMode != 'WITHOUT_GST' && (original.totalGst > 0 || (original.items.any((it) => it.isGstAdded && (it.gstAmount > 0 || it.gstRate > 0)))));
+    _gstMode = hasQuoteGst ? 'WITH_GST' : 'WITHOUT_GST';
 
     _deliveryCharges = original.deliveryCharges;
     _packingCharges = original.packingCharges;
@@ -623,7 +644,15 @@ class QuotationProvider extends ChangeNotifier {
     _overallDiscount = original.overallDiscount;
 
     _items = original.items.map((it) {
-      return it.copyWith(id: null);
+      final copy = it.copyWith(id: null);
+      if (_gstMode == 'WITHOUT_GST') {
+        copy.isGstAdded = false;
+        copy.gstRate = 0.0;
+        copy.gstAmount = 0.0;
+        copy.isGstInclusive = false;
+      }
+      copy.recalculate(overrideGstAdded: _gstMode == 'WITH_GST' ? copy.isGstAdded : false);
+      return copy;
     }).toList();
 
     notifyListeners();
@@ -670,6 +699,10 @@ class QuotationProvider extends ChangeNotifier {
         'overallDiscount': _overallDiscount,
         'finalAmount': finalAmount,
         'status': 'ACTIVE',
+        'gstMode': _gstMode,
+        'hasGst': _gstMode == 'WITH_GST',
+        'gstEnabled': _gstMode == 'WITH_GST',
+        'showGstColumns': _gstMode == 'WITH_GST',
         'items': _items.map((it) => it.toJson()).toList(),
       };
 

@@ -212,6 +212,8 @@ class _InlineItemCardState extends State<InlineItemCard> {
     final disc = double.tryParse(_discCtrl.text.trim());
     final mrpVal = double.tryParse(_mrpCtrl.text.trim());
 
+    final isWithoutGst = widget.gstMode == 'WITHOUT_GST';
+
     final updated = widget.item.copyWith(
       serialNumber: widget.index + 1,
       name: _nameCtrl.text.trim(),
@@ -223,12 +225,13 @@ class _InlineItemCardState extends State<InlineItemCard> {
       price: price,
       mrp: mrpVal,
       discountPercent: disc,
-      gstRate: _gstRate,
-      isGstAdded: _isGstAdded,
+      gstRate: isWithoutGst ? 0.0 : _gstRate,
+      isGstAdded: isWithoutGst ? false : _isGstAdded,
+      isGstInclusive: isWithoutGst ? false : widget.item.isGstInclusive,
       installationCharge: inst,
       imageUrl: _imageUrl,
     );
-    updated.recalculate();
+    updated.recalculate(overrideGstAdded: isWithoutGst ? false : _isGstAdded);
     widget.onChanged(updated);
   }
 

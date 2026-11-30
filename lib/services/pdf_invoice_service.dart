@@ -94,7 +94,7 @@ class PdfInvoiceService {
       }
     }
 
-    final hasGst = quotation.totalGst > 0 || quotation.items.any((it) => it.isGstAdded && it.gstRate > 0);
+    final hasGst = quotation.hasGst;
     final docTitle = quotation.documentTitle.isNotEmpty ? quotation.documentTitle.toUpperCase() : 'QUOTATION';
     final isMachinery = quotation.quotationType == 'MACHINERY';
     final hasItemDiscounts = quotation.items.any((it) => (it.discountPercent != null && it.discountPercent! > 0));
@@ -554,7 +554,7 @@ class PdfInvoiceService {
                                       formatPrice(it.price),
                                       style: const pw.TextStyle(fontSize: 8),
                                     ),
-                                    if (it.isGstInclusive || RegExp(r'\b(inc[\s.]*gst|inclusive)\b', caseSensitive: false).hasMatch('${it.name} ${it.gstText ?? ''}')) ...[
+                                    if (hasGst && (it.isGstInclusive || RegExp(r'\b(inc[\s.]*gst|inclusive)\b', caseSensitive: false).hasMatch('${it.name} ${it.gstText ?? ''}'))) ...[
                                       pw.SizedBox(width: 2),
                                       pw.Text(
                                         it.gstInclusiveText?.isNotEmpty == true
