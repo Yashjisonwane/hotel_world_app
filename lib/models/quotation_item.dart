@@ -68,12 +68,12 @@ class QuotationItem {
       isGstAdded = overrideGstAdded;
     }
     netAmount = double.parse((quantity * price).toStringAsFixed(2));
-    if (isGstAdded && gstRate > 0) {
+    if (isGstAdded && !isGstInclusive && gstRate > 0) {
       gstAmount = double.parse(((netAmount * gstRate) / 100).toStringAsFixed(2));
     } else {
       gstAmount = 0.0;
     }
-    grossAmount = double.parse((netAmount + gstAmount + installationCharge).toStringAsFixed(2));
+    grossAmount = double.parse((netAmount + (isGstInclusive ? 0 : gstAmount) + installationCharge).toStringAsFixed(2));
   }
 
   factory QuotationItem.fromJson(Map<String, dynamic> json) {

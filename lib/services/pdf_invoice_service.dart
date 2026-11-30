@@ -554,7 +554,7 @@ class PdfInvoiceService {
                                       formatPrice(it.price),
                                       style: const pw.TextStyle(fontSize: 8),
                                     ),
-                                    if (hasGst && (it.isGstInclusive || RegExp(r'\b(inc[\s.]*gst|inclusive)\b', caseSensitive: false).hasMatch('${it.name} ${it.gstText ?? ''}'))) ...[
+                                    if (it.isGstInclusive || RegExp(r'\b(inc[\s.]*gst|inclusive)\b', caseSensitive: false).hasMatch('${it.name} ${it.gstText ?? ''}')) ...[
                                       pw.SizedBox(width: 2),
                                       pw.Text(
                                         it.gstInclusiveText?.isNotEmpty == true

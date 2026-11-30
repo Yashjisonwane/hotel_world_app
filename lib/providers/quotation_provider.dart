@@ -315,9 +315,8 @@ class QuotationProvider extends ChangeNotifier {
       final copy = it.copyWith();
       if (_gstMode == 'WITHOUT_GST') {
         copy.isGstAdded = false;
-        copy.gstRate = 0.0;
+        if (!copy.isGstInclusive) copy.gstRate = 0.0;
         copy.gstAmount = 0.0;
-        copy.isGstInclusive = false;
       }
       copy.recalculate(overrideGstAdded: _gstMode == 'WITH_GST' ? copy.isGstAdded : false);
       return copy;
@@ -420,9 +419,8 @@ class QuotationProvider extends ChangeNotifier {
     for (var it in _items) {
       if (!shouldAdd) {
         it.isGstAdded = false;
-        it.gstRate = 0.0;
+        if (!it.isGstInclusive) it.gstRate = 0.0;
         it.gstAmount = 0.0;
-        it.isGstInclusive = false;
       } else {
         if (it.gstRate == 0) it.gstRate = 18.0;
         it.isGstAdded = true;
@@ -647,9 +645,8 @@ class QuotationProvider extends ChangeNotifier {
       final copy = it.copyWith(id: null);
       if (_gstMode == 'WITHOUT_GST') {
         copy.isGstAdded = false;
-        copy.gstRate = 0.0;
+        if (!copy.isGstInclusive) copy.gstRate = 0.0;
         copy.gstAmount = 0.0;
-        copy.isGstInclusive = false;
       }
       copy.recalculate(overrideGstAdded: _gstMode == 'WITH_GST' ? copy.isGstAdded : false);
       return copy;
