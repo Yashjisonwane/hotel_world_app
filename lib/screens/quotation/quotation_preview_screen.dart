@@ -7,6 +7,7 @@ import '../../providers/settings_provider.dart';
 import '../../providers/quotation_provider.dart';
 import '../../services/pdf_invoice_service.dart';
 import 'create_quotation_screen.dart';
+import 'widgets/generate_pi_dialog.dart';
 
 class QuotationPreviewScreen extends StatelessWidget {
   final Quotation quotation;
@@ -56,6 +57,16 @@ class QuotationPreviewScreen extends StatelessWidget {
                   );
                 }
               }
+            },
+          ),
+          IconButton(
+            icon: const Icon(Icons.receipt_long, color: AppColors.primary400),
+            tooltip: 'Generate Proforma Invoice (PI)',
+            onPressed: () {
+              showDialog(
+                context: context,
+                builder: (_) => GeneratePiDialog(quotation: quotation),
+              );
             },
           ),
           IconButton(

@@ -318,6 +318,23 @@ class ApiService {
     throw Exception(res.data['error'] ?? 'Failed to save quotation');
   }
 
+  Future<Map<String, dynamic>> generateProformaInvoice({
+    required String quotationId,
+    required Map<String, dynamic> body,
+  }) async {
+    final user = StorageService.getCurrentUser();
+    if (user != null) {
+      body['userId'] ??= user.id;
+      body['userEmail'] ??= user.email;
+      body['role'] ??= user.role;
+    }
+    final res = await _dio.post('${ApiConstants.quotations}/$quotationId/generate-pi', data: body);
+    if (res.data != null && res.data['success'] == true) {
+      return res.data;
+    }
+    throw Exception(res.data?['error'] ?? 'Failed to generate Proforma Invoice');
+  }
+
   Future<void> deleteQuotation(String id) async {
     final res = await _dio.delete('${ApiConstants.quotations}/$id');
     if (res.data['success'] != true) {

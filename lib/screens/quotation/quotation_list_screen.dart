@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import '../../constants/app_colors.dart';
+import '../../models/quotation.dart';
 import '../../services/pricing_engine.dart';
 import '../../services/pdf_invoice_service.dart';
 import '../../providers/quotation_provider.dart';
@@ -55,8 +56,30 @@ class _QuotationListScreenState extends State<QuotationListScreen> {
     });
   }
 
-  Color _getStatusColor(String status) {
-    switch (status.toUpperCase()) {
+  String _getDisplayBadge(Quotation q) {
+    if (q.documentTitle.toUpperCase() == 'PROFORMA INVOICE' || q.quotationType.toUpperCase() == 'PROFORMA_INVOICE') {
+      return 'PI';
+    }
+    if (q.quotationType.toUpperCase() == 'BALANCE_QUOTATION') {
+      return 'BALANCE';
+    }
+    if (q.status.toUpperCase() == 'PARTIAL_PI') {
+      return 'PARTIAL PI';
+    }
+    return q.status;
+  }
+
+  Color _getStatusColor(Quotation q) {
+    if (q.documentTitle.toUpperCase() == 'PROFORMA INVOICE' || q.quotationType.toUpperCase() == 'PROFORMA_INVOICE') {
+      return const Color(0xFF6D28D9);
+    }
+    if (q.quotationType.toUpperCase() == 'BALANCE_QUOTATION') {
+      return const Color(0xFFB45309);
+    }
+    if (q.status.toUpperCase() == 'PARTIAL_PI') {
+      return const Color(0xFF047857);
+    }
+    switch (q.status.toUpperCase()) {
       case 'ACCEPTED':
         return AppColors.statusAcceptedText;
       case 'REJECTED':
@@ -70,8 +93,17 @@ class _QuotationListScreenState extends State<QuotationListScreen> {
     }
   }
 
-  Color _getStatusBg(String status) {
-    switch (status.toUpperCase()) {
+  Color _getStatusBg(Quotation q) {
+    if (q.documentTitle.toUpperCase() == 'PROFORMA INVOICE' || q.quotationType.toUpperCase() == 'PROFORMA_INVOICE') {
+      return const Color(0xFFEDE9FE);
+    }
+    if (q.quotationType.toUpperCase() == 'BALANCE_QUOTATION') {
+      return const Color(0xFFFEF3C7);
+    }
+    if (q.status.toUpperCase() == 'PARTIAL_PI') {
+      return const Color(0xFFECFDF5);
+    }
+    switch (q.status.toUpperCase()) {
       case 'ACCEPTED':
         return AppColors.statusAcceptedBg;
       case 'REJECTED':
@@ -217,15 +249,15 @@ class _QuotationListScreenState extends State<QuotationListScreen> {
                                           Container(
                                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                                             decoration: BoxDecoration(
-                                              color: _getStatusBg(q.status),
+                                              color: _getStatusBg(q),
                                               borderRadius: BorderRadius.circular(4),
                                             ),
                                             child: Text(
-                                              q.status,
+                                              _getDisplayBadge(q),
                                               style: TextStyle(
                                                 fontSize: 10,
                                                 fontWeight: FontWeight.bold,
-                                                color: _getStatusColor(q.status),
+                                                color: _getStatusColor(q),
                                               ),
                                             ),
                                           ),
