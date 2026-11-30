@@ -2,18 +2,40 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:open_filex/open_filex.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../constants/app_colors.dart';
 
 class AppUpdateService {
-  static const String currentVersion = '1.0.30';
-  static const int currentBuildNumber = 31;
   static const String githubRepo = 'Yashjisonwane/hotel_world_app';
+
+  /// Dynamically retrieves currently installed app version from OS package info
+  static Future<String> getInstalledVersion() async {
+    try {
+      final info = await PackageInfo.fromPlatform();
+      return info.version.isNotEmpty ? info.version : '1.0.30';
+    } catch (_) {
+      return '1.0.30';
+    }
+  }
+
+  /// Dynamically retrieves currently installed build number from OS package info
+  static Future<int> getInstalledBuildNumber() async {
+    try {
+      final info = await PackageInfo.fromPlatform();
+      return int.tryParse(info.buildNumber) ?? 0;
+    } catch (_) {
+      return 0;
+    }
+  }
 
   /// Checks GitHub Releases for the latest version of Hotel World App
   static Future<void> checkForUpdate(BuildContext context, {bool silent = false}) async {
     try {
+      final packageInfo = await PackageInfo.fromPlatform();
+      final currentVersion = packageInfo.version.isNotEmpty ? packageInfo.version : '1.0.30';
+
       final dio = Dio(
         BaseOptions(
           connectTimeout: const Duration(seconds: 6),
@@ -58,6 +80,7 @@ class AppUpdateService {
             _showUpdateDialog(
               context,
               latestVersion: cleanLatest,
+              installedVersion: currentVersion,
               title: releaseTitle,
               notes: releaseNotes,
               downloadUrl: downloadUrl,
@@ -69,10 +92,10 @@ class AppUpdateService {
 
       if (!silent && context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
+          SnackBar(
             content: Text('Aapki app already latest version (v$currentVersion) par hai ✓'),
             backgroundColor: AppColors.success,
-            duration: Duration(seconds: 2),
+            duration: const Duration(seconds: 2),
           ),
         );
       }
@@ -115,6 +138,7 @@ class AppUpdateService {
   static void _showUpdateDialog(
     BuildContext context, {
     required String latestVersion,
+    required String installedVersion,
     required String title,
     required String notes,
     required String? downloadUrl,
@@ -154,7 +178,7 @@ class AppUpdateService {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        'Version v$latestVersion (Installed: v$currentVersion)',
+                        'Version v$latestVersion (Installed: v$installedVersion)',
                         style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 11),
                       ),
                     ],
