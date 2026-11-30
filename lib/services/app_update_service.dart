@@ -7,8 +7,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../constants/app_colors.dart';
 
 class AppUpdateService {
-  static const String currentVersion = '1.0.28';
-  static const int currentBuildNumber = 29;
+  static const String currentVersion = '1.0.30';
+  static const int currentBuildNumber = 31;
   static const String githubRepo = 'Yashjisonwane/hotel_world_app';
 
   /// Checks GitHub Releases for the latest version of Hotel World App
@@ -304,9 +304,11 @@ class AppUpdateService {
         ),
       );
 
-      // Candidate 1: Render backend stream (immune to Indian ISP githubusercontent blocks)
-      // Candidate 2: Direct GitHub Release URL
+      // Candidate 1: Direct GitHub Release Download (immune to API rate limits)
+      // Candidate 2: Render backend stream (immune to Indian ISP githubusercontent blocks)
+      // Candidate 3: Release asset URL
       final downloadCandidates = [
+        'https://github.com/Yashjisonwane/hotel_world_app/releases/latest/download/HotelWorld-Release.apk',
         'https://hotelworld-backend.onrender.com/api/app/latest-apk',
         url,
       ];
