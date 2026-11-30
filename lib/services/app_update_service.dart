@@ -9,6 +9,7 @@ import '../constants/app_colors.dart';
 
 class AppUpdateService {
   static const String githubRepo = 'Yashjisonwane/hotel_world_app';
+  static bool _dismissedForSession = false;
 
   /// Dynamically retrieves currently installed app version from OS package info
   static Future<String> getInstalledVersion() async {
@@ -34,6 +35,7 @@ class AppUpdateService {
 
   /// Checks GitHub Releases for the latest version of Hotel World App
   static Future<void> checkForUpdate(BuildContext context, {bool silent = false}) async {
+    if (silent && _dismissedForSession) return;
     try {
       final packageInfo = await PackageInfo.fromPlatform();
       final currentVersion = packageInfo.version.isNotEmpty ? packageInfo.version : '1.0.30';
@@ -222,7 +224,10 @@ class AppUpdateService {
           actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(ctx),
+              onPressed: () {
+                _dismissedForSession = true;
+                Navigator.pop(ctx);
+              },
               child: const Text('Baad Me', style: TextStyle(color: Color(0xFF64748B), fontWeight: FontWeight.bold)),
             ),
             ElevatedButton.icon(
