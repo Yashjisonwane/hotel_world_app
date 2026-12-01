@@ -18,7 +18,7 @@ class ApiConstants {
   // Endpoints
   static const String login = '/auth/login';
   static const String users = '/auth/users';
-  static const String uploadAvatar = '/auth/profile/avatar';
+  static const String uploadAvatar = '/auth/upload-avatar';
   static const String changePassword = '/auth/change-password';
 
   static const String products = '/products';

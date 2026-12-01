@@ -5,10 +5,12 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import '../../../constants/app_colors.dart';
+import '../../../constants/api_constants.dart';
 import '../../../models/quotation_item.dart';
 import '../../../models/product.dart';
 import '../../../services/api_service.dart';
 import '../../../services/paste_helper.dart';
+import '../../../services/storage_service.dart';
 import '../../../providers/product_provider.dart';
 
 class InlineItemCard extends StatefulWidget {
@@ -1153,9 +1155,17 @@ class _InlineItemCardState extends State<InlineItemCard> {
                                         border: Border.all(color: const Color(0xFF86EFAC)),
                                       ),
                                       clipBehavior: Clip.antiAlias,
-                                      child: _imageUrl!.startsWith('http')
-                                          ? Image.network(_imageUrl!, fit: BoxFit.cover)
-                                          : Image.file(File(_imageUrl!), fit: BoxFit.cover),
+                                      child: (_imageUrl!.startsWith('http') || _imageUrl!.startsWith('/uploads') || _imageUrl!.startsWith('uploads/'))
+                                          ? Image.network(
+                                              ApiConstants.resolveImageUrl(_imageUrl, StorageService.getBackendUrl()),
+                                              fit: BoxFit.cover,
+                                              errorBuilder: (_, __, ___) => const Icon(Icons.broken_image, size: 18, color: Color(0xFF94A3B8)),
+                                            )
+                                          : Image.file(
+                                              File(_imageUrl!),
+                                              fit: BoxFit.cover,
+                                              errorBuilder: (_, __, ___) => const Icon(Icons.broken_image, size: 18, color: Color(0xFF94A3B8)),
+                                            ),
                                     ),
                                   ),
                                   const SizedBox(width: 8),

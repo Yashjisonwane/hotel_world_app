@@ -7,8 +7,10 @@ import 'package:path_provider/path_provider.dart';
 import 'package:intl/intl.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:dio/dio.dart';
+import '../constants/api_constants.dart';
 import '../models/quotation.dart';
 import '../models/company_settings.dart';
+import 'storage_service.dart';
 
 class PdfInvoiceService {
   static final DateFormat dateFormatter = DateFormat('dd/MM/yyyy');
@@ -72,21 +74,23 @@ class PdfInvoiceService {
     final isPhotoMode = quotation.presentationMode == 'PHOTO';
 
     if (isPhotoMode) {
-      final dio = Dio(BaseOptions(connectTimeout: const Duration(seconds: 4), receiveTimeout: const Duration(seconds: 5)));
+      final dio = Dio(BaseOptions(connectTimeout: const Duration(seconds: 6), receiveTimeout: const Duration(seconds: 15)));
+      final backendUrl = StorageService.getBackendUrl();
       for (final it in quotation.items) {
-        final url = it.imageUrl;
-        if (url != null && url.isNotEmpty && !itemImages.containsKey(url)) {
+        final rawUrl = it.imageUrl;
+        if (rawUrl != null && rawUrl.isNotEmpty && !itemImages.containsKey(rawUrl)) {
           try {
-            if (url.startsWith('http')) {
-              final res = await dio.get<List<int>>(url, options: Options(responseType: ResponseType.bytes));
+            if (rawUrl.startsWith('http') || rawUrl.startsWith('/uploads') || rawUrl.startsWith('uploads/')) {
+              final resolvedUrl = ApiConstants.resolveImageUrl(rawUrl, backendUrl);
+              final res = await dio.get<List<int>>(resolvedUrl, options: Options(responseType: ResponseType.bytes));
               if (res.data != null) {
-                itemImages[url] = pw.MemoryImage(Uint8List.fromList(res.data!));
+                itemImages[rawUrl] = pw.MemoryImage(Uint8List.fromList(res.data!));
               }
             } else {
-              final file = File(url);
+              final file = File(rawUrl);
               if (await file.exists()) {
                 final bytes = await file.readAsBytes();
-                itemImages[url] = pw.MemoryImage(bytes);
+                itemImages[rawUrl] = pw.MemoryImage(bytes);
               }
             }
           } catch (_) {}

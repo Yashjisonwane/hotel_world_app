@@ -121,8 +121,10 @@ class ApiService {
   }
 
   Future<String?> uploadAvatar(File imageFile) async {
+    final user = StorageService.getCurrentUser();
     final formData = FormData.fromMap({
       'avatar': await MultipartFile.fromFile(imageFile.path),
+      if (user != null && user.id.isNotEmpty) 'userId': user.id,
     });
     final res = await _dio.post(ApiConstants.uploadAvatar, data: formData);
     if (res.data['success'] == true) {
@@ -144,9 +146,9 @@ class ApiService {
         'page': page,
         'limit': limit,
       };
-      if (search != null && search.trim().isNotEmpty) query['search'] = search.trim();
+      if (search != null && search.trim().isNotEmpty) query['q'] = search.trim();
       if (category != null && category.isNotEmpty && category != 'ALL') query['category'] = category;
-      if (sourceFile != null && sourceFile.isNotEmpty && sourceFile != 'ALL') query['sourceFile'] = sourceFile;
+      if (sourceFile != null && sourceFile.isNotEmpty && sourceFile != 'ALL') query['file'] = sourceFile;
 
       final res = await _dio.get(ApiConstants.products, queryParameters: query);
       if (res.data != null && res.data['products'] is List) {
@@ -216,7 +218,16 @@ class ApiService {
     try {
       final res = await _dio.get(ApiConstants.productCategories);
       if (res.data != null && res.data['categories'] is List) {
-        return List<String>.from(res.data['categories']);
+        final rawList = res.data['categories'] as List;
+        return rawList
+            .map((c) {
+              if (c is Map) {
+                return (c['name'] ?? c['category'] ?? '').toString().trim();
+              }
+              return c.toString().trim();
+            })
+            .where((name) => name.isNotEmpty && name.toUpperCase() != 'ALL')
+            .toList();
       }
       return [];
     } catch (_) {

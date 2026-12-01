@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 class QuotationItem {
   String? id;
   int? productId;
@@ -77,6 +79,28 @@ class QuotationItem {
   }
 
   factory QuotationItem.fromJson(Map<String, dynamic> json) {
+    Map<String, dynamic> descMeta = {};
+    final rawDesc = json['description']?.toString();
+    if (rawDesc != null && rawDesc.trim().startsWith('{')) {
+      try {
+        final decoded = jsonDecode(rawDesc);
+        if (decoded is Map) {
+          descMeta = Map<String, dynamic>.from(decoded);
+        }
+      } catch (_) {}
+    }
+
+    final parsedGstAmount = double.tryParse(json['gstAmount']?.toString() ?? '0') ?? 0;
+    final parsedIsInclusive = json['isGstInclusive'] == true ||
+        descMeta['isGstInclusive'] == true ||
+        RegExp(r'\binc[\s.]*gst\b', caseSensitive: false).hasMatch(json['name']?.toString() ?? '') ||
+        RegExp(r'\b(inc[\s.]*gst|inclusive)\b', caseSensitive: false).hasMatch(json['gstText']?.toString() ?? descMeta['gstText']?.toString() ?? '');
+
+    final parsedGstRate = double.tryParse(
+          json['gstRate']?.toString() ?? descMeta['gstRate']?.toString() ?? '18',
+        ) ??
+        18.0;
+
     final item = QuotationItem(
       id: json['id']?.toString(),
       productId: json['productId'] != null ? int.tryParse(json['productId'].toString()) : null,
@@ -90,22 +114,22 @@ class QuotationItem {
       quantity: double.tryParse(json['quantity']?.toString() ?? '1') ?? 1.0,
       unit: json['unit']?.toString() ?? 'Pcs',
       price: double.tryParse(json['price']?.toString() ?? '0') ?? 0.0,
-      gstRate: double.tryParse(json['gstRate']?.toString() ?? '18') ?? 18.0,
-      gstText: json['gstText']?.toString(),
-      isGstAdded: (double.tryParse(json['gstAmount']?.toString() ?? '0') ?? 0) > 0,
-      isGstInclusive: json['isGstInclusive'] == true || RegExp(r'\binc[\s.]*gst\b', caseSensitive: false).hasMatch(json['name']?.toString() ?? ''),
-      gstInclusiveText: json['gstInclusiveText']?.toString(),
+      gstRate: parsedGstRate,
+      gstText: json['gstText']?.toString() ?? descMeta['gstText']?.toString(),
+      isGstAdded: json['isGstAdded'] == true || (!parsedIsInclusive && parsedGstAmount > 0),
+      isGstInclusive: parsedIsInclusive,
+      gstInclusiveText: json['gstInclusiveText']?.toString() ?? descMeta['gstInclusiveText']?.toString(),
       netAmount: double.tryParse(json['netAmount']?.toString() ?? '0') ?? 0.0,
-      gstAmount: double.tryParse(json['gstAmount']?.toString() ?? '0') ?? 0.0,
+      gstAmount: parsedGstAmount,
       grossAmount: double.tryParse(json['grossAmount']?.toString() ?? '0') ?? 0.0,
       installationCharge: double.tryParse(json['installationCharge']?.toString() ?? '0') ?? 0.0,
       imageUrl: json['imageUrl']?.toString(),
-      description: json['description']?.toString(),
+      description: descMeta.isNotEmpty ? descMeta['note']?.toString() : rawDesc,
       hsnCode: json['hsnCode']?.toString(),
       purchasePrice: double.tryParse(json['purchasePrice']?.toString() ?? json['purchaseCost']?.toString() ?? ''),
       marginPercent: double.tryParse(json['marginPercent']?.toString() ?? ''),
-      mrp: double.tryParse(json['mrp']?.toString() ?? ''),
-      discountPercent: double.tryParse(json['discountPercent']?.toString() ?? ''),
+      mrp: double.tryParse(json['mrp']?.toString() ?? descMeta['mrp']?.toString() ?? ''),
+      discountPercent: double.tryParse(json['discountPercent']?.toString() ?? descMeta['discountPercent']?.toString() ?? ''),
     );
     return item;
   }

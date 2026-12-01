@@ -15,9 +15,9 @@ class AppUpdateService {
   static Future<String> getInstalledVersion() async {
     try {
       final info = await PackageInfo.fromPlatform();
-      return info.version.isNotEmpty ? info.version : '1.0.30';
+      return info.version.isNotEmpty ? info.version : currentVersion;
     } catch (_) {
-      return '1.0.30';
+      return currentVersion;
     }
   }
 
@@ -38,7 +38,7 @@ class AppUpdateService {
     if (silent && _dismissedForSession) return;
     try {
       final packageInfo = await PackageInfo.fromPlatform();
-      final currentVersion = packageInfo.version.isNotEmpty ? packageInfo.version : '1.0.30';
+      final installedVer = packageInfo.version.isNotEmpty ? packageInfo.version : currentVersion;
 
       final dio = Dio(
         BaseOptions(
@@ -79,12 +79,12 @@ class AppUpdateService {
 
         downloadUrl ??= data['html_url']?.toString();
 
-        if (_isNewerVersion(cleanLatest, currentVersion)) {
+        if (_isNewerVersion(cleanLatest, installedVer)) {
           if (context.mounted) {
             _showUpdateDialog(
               context,
               latestVersion: cleanLatest,
-              installedVersion: currentVersion,
+              installedVersion: installedVer,
               title: releaseTitle,
               notes: releaseNotes,
               downloadUrl: downloadUrl,
@@ -97,7 +97,7 @@ class AppUpdateService {
       if (!silent && context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Aapki app already latest version (v$currentVersion) par hai ✓'),
+            content: Text('Aapki app already latest version (v$installedVer) par hai ✓'),
             backgroundColor: AppColors.success,
             duration: const Duration(seconds: 2),
           ),

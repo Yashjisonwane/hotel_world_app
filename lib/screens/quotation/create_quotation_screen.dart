@@ -5,11 +5,13 @@ import 'package:intl/intl.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:path_provider/path_provider.dart';
 import '../../constants/app_colors.dart';
+import '../../constants/api_constants.dart';
 import '../../models/quotation_item.dart';
 import '../../providers/quotation_provider.dart';
 import '../../providers/customer_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../services/pdf_invoice_service.dart';
+import '../../services/storage_service.dart';
 import 'widgets/inline_item_card.dart';
 import 'quotation_preview_screen.dart';
 
@@ -210,9 +212,9 @@ class _CreateQuotationScreenState extends State<CreateQuotationScreen> {
               ),
               clipBehavior: Clip.antiAlias,
               child: InteractiveViewer(
-                child: imageUrl.startsWith('http')
+                child: (imageUrl.startsWith('http') || imageUrl.startsWith('/uploads') || imageUrl.startsWith('uploads/'))
                     ? Image.network(
-                        imageUrl,
+                        ApiConstants.resolveImageUrl(imageUrl, StorageService.getBackendUrl()),
                         fit: BoxFit.contain,
                         errorBuilder: (_, __, ___) => const Center(
                           child: Icon(Icons.broken_image, color: Colors.white, size: 60),

@@ -187,6 +187,56 @@ class QuotationProvider extends ChangeNotifier {
     }
 
     try {
+      // Auto-sync any unsynced offline LOCAL- quotations before refreshing from server
+      if (refresh) {
+        final localPending = _quotations.where((q) => q.id.startsWith('LOCAL-')).toList();
+        for (final localQ in localPending) {
+          try {
+            final payload = <String, dynamic>{
+              'quotationNumber': localQ.quotationNumber,
+              'date': localQ.date.toIso8601String(),
+              'customerId': localQ.customerId,
+              'customerName': localQ.customerName,
+              'customerPhone': localQ.customerPhone,
+              'customerEmail': localQ.customerEmail,
+              'customerAddress': localQ.customerAddress,
+              'customerGstin': localQ.customerGstin,
+              'presentationMode': localQ.presentationMode,
+              'quotationType': localQ.quotationType,
+              'documentTitle': localQ.documentTitle,
+              'preparedBy': localQ.preparedBy,
+              'preparedByPhone': localQ.preparedByPhone,
+              'rateGivenBy': localQ.rateGivenBy,
+              'rateGivenByPhone': localQ.rateGivenByPhone,
+              'totalNet': localQ.totalNet,
+              'totalGst': localQ.totalGst,
+              'installationCharges': localQ.installationCharges,
+              'deliveryCharges': localQ.deliveryCharges,
+              'packingCharges': localQ.packingCharges,
+              'previousCharges': localQ.previousCharges,
+              'packingChargeLabel': localQ.packingChargeLabel,
+              'deliveryChargeLabel': localQ.deliveryChargeLabel,
+              'previousChargeLabel': localQ.previousChargeLabel,
+              'overallDiscount': localQ.overallDiscount,
+              'finalAmount': localQ.finalAmount,
+              'status': localQ.status,
+              'gstMode': localQ.gstMode,
+              'hasGst': localQ.gstMode == 'WITH_GST',
+              'gstEnabled': localQ.gstMode == 'WITH_GST',
+              'showGstColumns': localQ.gstMode == 'WITH_GST',
+              'items': localQ.items.map((it) => it.toJson()).toList(),
+            };
+            final synced = await _apiService.saveQuotation(payload);
+            final idx = _quotations.indexWhere((q) => q.id == localQ.id);
+            if (idx != -1) {
+              _quotations[idx] = synced;
+            }
+          } catch (_) {
+            // Still offline; preserve locally below
+          }
+        }
+      }
+
       final res = await _apiService.getQuotations(
         page: _currentPage,
         limit: 100,
@@ -195,7 +245,11 @@ class QuotationProvider extends ChangeNotifier {
       );
       final List<Quotation> loaded = res['quotations'] as List<Quotation>;
       if (refresh) {
-        _quotations = loaded;
+        final serverNums = loaded.map((q) => q.quotationNumber).toSet();
+        final stillUnsynced = _quotations
+            .where((q) => q.id.startsWith('LOCAL-') && !serverNums.contains(q.quotationNumber))
+            .toList();
+        _quotations = [...stillUnsynced, ...loaded];
         if (_searchQuery.isEmpty && _selectedStatus == 'ALL') {
           StorageService.setString(
             StorageService.cacheQuotationsKey,
