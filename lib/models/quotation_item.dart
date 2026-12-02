@@ -134,19 +134,26 @@ class QuotationItem {
     return item;
   }
 
+  static String? _clamp(String? value, int maxLen) {
+    if (value == null) return null;
+    final trimmed = value.trim();
+    if (trimmed.isEmpty) return null;
+    return trimmed.length > maxLen ? trimmed.substring(0, maxLen) : trimmed;
+  }
+
   Map<String, dynamic> toJson() {
     return {
       if (id != null) 'id': id,
       'productId': productId,
       'serialNumber': serialNumber,
-      'name': name,
-      'sku': sku,
-      'category': category,
-      'section': section,
+      'name': _clamp(name, 490) ?? 'Equipment Item',
+      'sku': _clamp(sku, 95),
+      'category': _clamp(category, 195),
+      'section': _clamp(section, 195),
       'specification': specification,
-      'size': size,
+      'size': _clamp(size, 95),
       'quantity': quantity,
-      'unit': unit,
+      'unit': _clamp(unit, 45) ?? 'Pcs',
       'price': price,
       if (mrp != null) 'mrp': mrp,
       if (discountPercent != null) 'discountPercent': discountPercent,
@@ -163,7 +170,7 @@ class QuotationItem {
       'installationCharge': installationCharge,
       'imageUrl': imageUrl,
       'description': description,
-      'hsnCode': hsnCode,
+      'hsnCode': _clamp(hsnCode, 45),
     };
   }
 
