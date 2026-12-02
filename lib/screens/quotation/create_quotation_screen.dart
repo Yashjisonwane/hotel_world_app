@@ -51,6 +51,9 @@ class _CreateQuotationScreenState extends State<CreateQuotationScreen> {
   bool _isNotesCardOpen = true;
   bool _showOnlyUnpriced = false;
   Set<QuotationItem> _unpricedSnapshotItems = {};
+  final ScrollController _scrollController = ScrollController();
+  final TextEditingController _itemSearchCtrl = TextEditingController();
+  String _itemSearchQuery = '';
 
   @override
   void didChangeDependencies() {
@@ -105,6 +108,8 @@ class _CreateQuotationScreenState extends State<CreateQuotationScreen> {
     _deliveryLabelCtrl.dispose();
     _packingLabelCtrl.dispose();
     _previousLabelCtrl.dispose();
+    _scrollController.dispose();
+    _itemSearchCtrl.dispose();
     super.dispose();
   }
 
@@ -439,11 +444,76 @@ class _CreateQuotationScreenState extends State<CreateQuotationScreen> {
           ),
         ],
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
+      body: Column(
+        children: [
+          // Pinned Quick-Search & Jump Bar (Always visible even when scrolled down to item #45 or #145!)
+          if (qp.items.isNotEmpty)
+            Container(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+              decoration: const BoxDecoration(
+                color: AppColors.white,
+                border: Border(bottom: BorderSide(color: Color(0xFFE2E8F0))),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: SizedBox(
+                      height: 36,
+                      child: TextField(
+                        controller: _itemSearchCtrl,
+                        onChanged: (v) => setState(() => _itemSearchQuery = v),
+                        style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                        decoration: InputDecoration(
+                          hintText: 'Search item ya #No (e.g. 45, kadchi)...',
+                          hintStyle: const TextStyle(fontSize: 12, color: Color(0xFF94A3B8)),
+                          prefixIcon: const Icon(Icons.search, size: 17, color: Color(0xFF2563EB)),
+                          prefixIconConstraints: const BoxConstraints(minWidth: 34, minHeight: 36),
+                          suffixIcon: _itemSearchQuery.isNotEmpty
+                              ? IconButton(
+                                  padding: EdgeInsets.zero,
+                                  icon: const Icon(Icons.close, size: 16, color: Color(0xFF64748B)),
+                                  onPressed: () {
+                                    _itemSearchCtrl.clear();
+                                    setState(() => _itemSearchQuery = '');
+                                  },
+                                )
+                              : null,
+                          isDense: true,
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                          filled: true,
+                          fillColor: const Color(0xFFF8FAFC),
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: Color(0xFFCBD5E1))),
+                          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: Color(0xFFCBD5E1))),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  InkWell(
+                    onTap: () => _scrollController.animateTo(0, duration: const Duration(milliseconds: 300), curve: Curves.easeOut),
+                    borderRadius: BorderRadius.circular(8),
+                    child: Container(
+                      height: 36,
+                      width: 36,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF1F5F9),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: const Color(0xFFCBD5E1)),
+                      ),
+                      child: const Icon(Icons.arrow_upward, size: 17, color: Color(0xFF0F172A)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          Expanded(
+            child: SingleChildScrollView(
+              controller: _scrollController,
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
             // ==============================================================
             // 0. TOP QUICK CONTROLS BAR (Single Clean Row for Mobile)
             // [ ⚙️ Machinery: OFF/ON ] | [ GST: 🚫 OFF / ON ] | [ 📷 Photos: OFF/ON ]
@@ -952,6 +1022,19 @@ class _CreateQuotationScreenState extends State<CreateQuotationScreen> {
                 final isUnpricedNow = (it.price == 0 || it.price == 0.0) && it.name.trim().isNotEmpty;
                 if (_showOnlyUnpriced && !(_unpricedSnapshotItems.contains(it) || isUnpricedNow)) {
                   return const SizedBox.shrink();
+                }
+                final qStr = _itemSearchQuery.trim().toLowerCase();
+                if (qStr.isNotEmpty) {
+                  final numStr = qStr.replaceFirst(RegExp(r'^#'), '').trim();
+                  if (RegExp(r'^\d+$').hasMatch(numStr)) {
+                    if (idx + 1 != int.tryParse(numStr)) return const SizedBox.shrink();
+                  } else {
+                    final haystack = '${it.name} ${it.sku ?? ''} ${it.specification ?? ''} ${it.size ?? ''} ${it.section ?? ''} ${idx + 1}'.toLowerCase();
+                    final words = qStr.split(RegExp(r'\s+')).where((w) => w.isNotEmpty);
+                    if (!words.every((w) => haystack.contains(w))) {
+                      return const SizedBox.shrink();
+                    }
+                  }
                 }
                 final hasAnyDisc = qp.items.any((x) => (x.discountPercent != null && x.discountPercent! > 0) || (x.mrp != null && x.mrp! > 0));
                 return InlineItemCard(
@@ -1864,6 +1947,9 @@ class _CreateQuotationScreenState extends State<CreateQuotationScreen> {
             ),
           ],
         ),
+      ),
+          ),
+        ],
       ),
 
       // ==============================================================
