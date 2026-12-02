@@ -4,6 +4,7 @@ import '../models/quotation.dart';
 import '../models/quotation_item.dart';
 import '../models/customer.dart';
 import '../models/product.dart';
+import '../models/company_settings.dart';
 import '../services/api_service.dart';
 import '../services/storage_service.dart';
 
@@ -44,6 +45,8 @@ class QuotationProvider extends ChangeNotifier {
   String _deliveryChargeLabel = 'DELIVERY CHARGES';
   String _previousChargeLabel = 'PREVIOUS CHARGES';
   double _overallDiscount = 0.0;
+  List<StandardTerm> _terms = [];
+  String? _bankAccountId;
 
   QuotationProvider(this._apiService) {
     _loadFromCache();
@@ -149,6 +152,8 @@ class QuotationProvider extends ChangeNotifier {
   String get deliveryChargeLabel => _deliveryChargeLabel;
   String get previousChargeLabel => _previousChargeLabel;
   double get overallDiscount => _overallDiscount;
+  List<StandardTerm> get terms => _terms;
+  String? get bankAccountId => _bankAccountId;
 
   // Calculations
   double get totalNetAmt {
@@ -225,6 +230,8 @@ class QuotationProvider extends ChangeNotifier {
               'gstEnabled': localQ.gstMode == 'WITH_GST',
               'showGstColumns': localQ.gstMode == 'WITH_GST',
               'items': localQ.items.map((it) => it.toJson()).toList(),
+              if (localQ.terms.isNotEmpty) 'terms': localQ.terms.map((t) => t.toJson()).toList(),
+              if (localQ.bankAccountId != null) 'bankAccountId': localQ.bankAccountId,
             };
             final synced = await _apiService.saveQuotation(payload);
             final idx = _quotations.indexWhere((q) => q.id == localQ.id);
@@ -318,6 +325,8 @@ class QuotationProvider extends ChangeNotifier {
     _deliveryChargeLabel = 'DELIVERY CHARGES';
     _previousChargeLabel = 'PREVIOUS CHARGES';
     _overallDiscount = 0.0;
+    _terms = [];
+    _bankAccountId = null;
 
     // Pre-populate Row 1 (Ready to use immediately without clicking modals!)
     final firstRow = QuotationItem(
@@ -360,6 +369,8 @@ class QuotationProvider extends ChangeNotifier {
     _deliveryChargeLabel = q.deliveryChargeLabel;
     _previousChargeLabel = q.previousChargeLabel;
     _overallDiscount = q.overallDiscount;
+    _terms = q.terms.map((t) => StandardTerm(id: t.id, text: t.text, color: t.color, hasPrefix: t.hasPrefix)).toList();
+    _bankAccountId = q.bankAccountId ?? BankAccount.detectSelectedBankId(_terms, BankAccount.defaultAccounts());
 
     // Correctly resolve gstMode FIRST before mapping/recalculating items!
     final hasQuoteGst = q.gstMode == 'WITH_GST' || (q.gstMode != 'WITHOUT_GST' && (q.totalGst > 0 || (q.items.any((it) => it.isGstAdded && (it.gstAmount > 0 || it.gstRate > 0)))));
@@ -627,6 +638,81 @@ class QuotationProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  void initTermsIfEmpty(List<StandardTerm> defaults) {
+    if (_terms.isEmpty && defaults.isNotEmpty) {
+      _terms = defaults.map((t) => StandardTerm(id: t.id, text: t.text, color: t.color, hasPrefix: t.hasPrefix)).toList();
+      _bankAccountId = BankAccount.detectSelectedBankId(_terms, BankAccount.defaultAccounts(), _bankAccountId);
+    }
+  }
+
+  void toggleBankDetails(List<BankAccount> accounts) {
+    final bankList = accounts.isNotEmpty ? accounts : BankAccount.defaultAccounts();
+    final activeId = BankAccount.detectSelectedBankId(_terms, bankList, _bankAccountId);
+    if (activeId != null) {
+      _terms = BankAccount.applyBankToTerms(_terms, null);
+      _bankAccountId = null;
+    } else if (bankList.isNotEmpty) {
+      _terms = BankAccount.applyBankToTerms(_terms, bankList.first);
+      _bankAccountId = bankList.first.id;
+    }
+    notifyListeners();
+  }
+
+  void selectBankAccount(BankAccount bank) {
+    _terms = BankAccount.applyBankToTerms(_terms, bank);
+    _bankAccountId = bank.id;
+    notifyListeners();
+  }
+
+  void addCustomTerm() {
+    _terms = [
+      ..._terms,
+      StandardTerm(
+        id: 'term-${DateTime.now().millisecondsSinceEpoch}-${_terms.length + 1}',
+        text: 'NEW NOTE / CONDITION',
+        color: '#ffffff',
+        hasPrefix: true,
+      ),
+    ];
+    notifyListeners();
+  }
+
+  void updateTermText(int index, String newText) {
+    if (index < 0 || index >= _terms.length) return;
+    final t = _terms[index];
+    _terms[index] = StandardTerm(id: t.id, text: newText, color: t.color, hasPrefix: t.hasPrefix);
+    notifyListeners();
+  }
+
+  void toggleTermPrefix(int index) {
+    if (index < 0 || index >= _terms.length) return;
+    final t = _terms[index];
+    _terms[index] = StandardTerm(id: t.id, text: t.text, color: t.color, hasPrefix: !t.hasPrefix);
+    notifyListeners();
+  }
+
+  void cycleTermColor(int index) {
+    if (index < 0 || index >= _terms.length) return;
+    final t = _terms[index];
+    final cur = t.color.toLowerCase();
+    final nextColor = cur == '#ffffff' ? '#E5A93C' : (cur == '#e5a93c' ? '#ef4444' : '#ffffff');
+    _terms[index] = StandardTerm(id: t.id, text: t.text, color: nextColor, hasPrefix: t.hasPrefix);
+    notifyListeners();
+  }
+
+  void deleteTerm(int index) {
+    if (index < 0 || index >= _terms.length) return;
+    _terms.removeAt(index);
+    _bankAccountId = BankAccount.detectSelectedBankId(_terms, BankAccount.defaultAccounts());
+    notifyListeners();
+  }
+
+  void resetTermsToDefault(List<StandardTerm> defaults) {
+    _terms = defaults.map((t) => StandardTerm(id: t.id, text: t.text, color: t.color, hasPrefix: t.hasPrefix)).toList();
+    _bankAccountId = BankAccount.detectSelectedBankId(_terms, BankAccount.defaultAccounts());
+    notifyListeners();
+  }
+
   /// Builds a complete in-memory Quotation model from active screen state
   Quotation buildCurrentQuotation() {
     return Quotation(
@@ -660,6 +746,8 @@ class QuotationProvider extends ChangeNotifier {
       status: 'ACTIVE',
       gstMode: _gstMode,
       items: List<QuotationItem>.from(_items),
+      terms: List<StandardTerm>.from(_terms),
+      bankAccountId: _bankAccountId,
     );
   }
 
@@ -694,6 +782,8 @@ class QuotationProvider extends ChangeNotifier {
     _packingChargeLabel = original.packingChargeLabel;
     _previousChargeLabel = original.previousChargeLabel;
     _overallDiscount = original.overallDiscount;
+    _terms = original.terms.map((t) => StandardTerm(id: t.id, text: t.text, color: t.color, hasPrefix: t.hasPrefix)).toList();
+    _bankAccountId = original.bankAccountId ?? BankAccount.detectSelectedBankId(_terms, BankAccount.defaultAccounts());
 
     _items = original.items.map((it) {
       final copy = it.copyWith(id: null);
@@ -755,6 +845,8 @@ class QuotationProvider extends ChangeNotifier {
         'gstEnabled': _gstMode == 'WITH_GST',
         'showGstColumns': _gstMode == 'WITH_GST',
         'items': _items.map((it) => it.toJson()).toList(),
+        if (_terms.isNotEmpty) 'terms': _terms.map((t) => t.toJson()).toList(),
+        'bankAccountId': _bankAccountId,
       };
 
       final saved = await _apiService.saveQuotation(payload);

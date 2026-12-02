@@ -1,4 +1,5 @@
 import 'quotation_item.dart';
+import 'company_settings.dart';
 
 class Quotation {
   final String id;
@@ -35,6 +36,8 @@ class Quotation {
   final DateTime? createdAt;
   final DateTime? updatedAt;
   final List<QuotationItem> items;
+  final List<StandardTerm> terms;
+  final String? bankAccountId;
 
   bool get hasGst => gstMode != 'WITHOUT_GST' && (totalGst > 0 || items.any((it) => it.isGstAdded && (it.gstAmount > 0 || it.gstRate > 0)));
 
@@ -73,6 +76,8 @@ class Quotation {
     this.createdAt,
     this.updatedAt,
     this.items = const [],
+    this.terms = const [],
+    this.bankAccountId,
   });
 
   factory Quotation.fromJson(Map<String, dynamic> json) {
@@ -92,6 +97,26 @@ class Quotation {
       parsedDate = json['date'] != null ? DateTime.parse(json['date'].toString()) : DateTime.now();
     } catch (_) {
       parsedDate = DateTime.now();
+    }
+
+    final rawTerms = json['terms'] ?? json['standardTerms'];
+    final parsedTerms = <StandardTerm>[];
+    if (rawTerms is List) {
+      for (int i = 0; i < rawTerms.length; i++) {
+        final t = rawTerms[i];
+        if (t is Map) {
+          parsedTerms.add(StandardTerm.fromJson(Map<String, dynamic>.from(t)));
+        } else if (t != null) {
+          final str = t.toString().replaceFirst(RegExp(r'^\d+\.\s*'), '').trim();
+          final isRed = RegExp(r'EXTRA|FREIGHT|CHARGE', caseSensitive: false).hasMatch(str);
+          parsedTerms.add(StandardTerm(
+            id: 'term-$i',
+            text: str.replaceFirst(RegExp(r'^NOTE\s*:\s*', caseSensitive: false), '').trim(),
+            color: isRed ? '#ef4444' : '#ffffff',
+            hasPrefix: !isRed,
+          ));
+        }
+      }
     }
 
     return Quotation(
@@ -129,6 +154,8 @@ class Quotation {
       createdAt: json['createdAt'] != null ? DateTime.tryParse(json['createdAt'].toString()) : null,
       updatedAt: json['updatedAt'] != null ? DateTime.tryParse(json['updatedAt'].toString()) : null,
       items: parsedItems,
+      terms: parsedTerms,
+      bankAccountId: json['bankAccountId']?.toString(),
     );
   }
 
@@ -169,6 +196,8 @@ class Quotation {
       'gstEnabled': hasGst,
       'showGstColumns': hasGst,
       'items': items.map((e) => e.toJson()).toList(),
+      if (terms.isNotEmpty) 'terms': terms.map((t) => t.toJson()).toList(),
+      if (bankAccountId != null) 'bankAccountId': bankAccountId,
     };
   }
 }

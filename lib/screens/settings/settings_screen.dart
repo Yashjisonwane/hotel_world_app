@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../constants/app_colors.dart';
 import '../../constants/api_constants.dart';
+import '../../models/company_settings.dart';
 import '../../providers/settings_provider.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -25,6 +26,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
   final _backendUrlCtrl = TextEditingController();
 
   bool _initialized = false;
+  final List<Map<String, TextEditingController>> _bankCtrls = [];
+
+  void _initBankControllers(List<BankAccount> banks) {
+    for (final map in _bankCtrls) {
+      for (final c in map.values) {
+        c.dispose();
+      }
+    }
+    _bankCtrls.clear();
+    final source = banks.isNotEmpty ? banks : BankAccount.defaultAccounts();
+    for (final b in source) {
+      _bankCtrls.add({
+        'id': TextEditingController(text: b.id),
+        'bankName': TextEditingController(text: b.bankName),
+        'accountHolder': TextEditingController(text: b.accountHolder),
+        'accountNumber': TextEditingController(text: b.accountNumber),
+        'ifscCode': TextEditingController(text: b.ifscCode),
+        'branch': TextEditingController(text: b.branch),
+        'upiId': TextEditingController(text: b.upiId),
+      });
+    }
+  }
 
   @override
   void didChangeDependencies() {
@@ -42,12 +65,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _prefixCtrl.text = s.quotePrefix;
       _validityCtrl.text = s.defaultValidityDays.toString();
       _backendUrlCtrl.text = context.read<SettingsProvider>().backendUrl;
+      _initBankControllers(s.bankAccounts);
       _initialized = true;
     }
   }
 
   @override
   void dispose() {
+    for (final map in _bankCtrls) {
+      for (final c in map.values) {
+        c.dispose();
+      }
+    }
     _companyCtrl.dispose();
     _taglineCtrl.dispose();
     _phoneCtrl.dispose();
@@ -80,6 +109,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
       'pan': _panCtrl.text.trim().toUpperCase(),
       'quotePrefix': _prefixCtrl.text.trim(),
       'defaultValidityDays': int.tryParse(_validityCtrl.text) ?? 15,
+      'bankAccounts': _bankCtrls.map((m) => {
+        'id': m['id']!.text.trim(),
+        'label': '${m['accountHolder']!.text.trim()} (${m['bankName']!.text.trim()})',
+        'bankName': m['bankName']!.text.trim(),
+        'accountHolder': m['accountHolder']!.text.trim(),
+        'accountNumber': m['accountNumber']!.text.trim(),
+        'ifscCode': m['ifscCode']!.text.trim().toUpperCase(),
+        'branch': m['branch']!.text.trim(),
+        'accountType': 'Current',
+        'upiId': m['upiId']!.text.trim(),
+      }).toList(),
     };
 
     final ok = await settingsProv.saveSettings(data);
@@ -213,7 +253,58 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         Expanded(child: TextField(controller: _validityCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Validity (Days)'))),
                       ],
                     ),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 18),
+                    Row(
+                      children: const [
+                        Icon(Icons.account_balance, color: AppColors.primary600, size: 18),
+                        SizedBox(width: 8),
+                        Text('Official Bank Accounts (Quotation Toggle)', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    ...List.generate(_bankCtrls.length, (i) {
+                      final m = _bankCtrls[i];
+                      return Container(
+                        margin: const EdgeInsets.only(bottom: 10),
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF8FAFC),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: const Color(0xFFCBD5E1)),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Bank #${i + 1}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF0369A1))),
+                            const SizedBox(height: 6),
+                            Row(
+                              children: [
+                                Expanded(child: TextField(controller: m['bankName'], decoration: const InputDecoration(labelText: 'Bank Name', isDense: true))),
+                                const SizedBox(width: 8),
+                                Expanded(child: TextField(controller: m['accountHolder'], decoration: const InputDecoration(labelText: 'A/C Holder', isDense: true))),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Row(
+                              children: [
+                                Expanded(child: TextField(controller: m['accountNumber'], decoration: const InputDecoration(labelText: 'Account No.', isDense: true))),
+                                const SizedBox(width: 8),
+                                Expanded(child: TextField(controller: m['ifscCode'], decoration: const InputDecoration(labelText: 'IFSC Code', isDense: true))),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Row(
+                              children: [
+                                Expanded(child: TextField(controller: m['branch'], decoration: const InputDecoration(labelText: 'Branch', isDense: true))),
+                                const SizedBox(width: 8),
+                                Expanded(child: TextField(controller: m['upiId'], decoration: const InputDecoration(labelText: 'UPI ID (Optional)', isDense: true))),
+                              ],
+                            ),
+                          ],
+                        ),
+                      );
+                    }),
+                    const SizedBox(height: 14),
                     SizedBox(
                       width: double.infinity,
                       child: ElevatedButton(

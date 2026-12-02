@@ -722,19 +722,48 @@ class PdfInvoiceService {
                     child: pw.Row(
                       crossAxisAlignment: pw.CrossAxisAlignment.start,
                       children: [
-                        // Left Notes
+                        // Left Notes (Dynamic from quotation.terms or companySettings.standardTerms, including Bank Details)
                         pw.Expanded(
                           flex: 62,
                           child: pw.Column(
                             crossAxisAlignment: pw.CrossAxisAlignment.start,
-                            children: [
-                              pw.Text('NOTE : 100% ADVANCE PAYMENT', style: pw.TextStyle(color: PdfColors.white, fontSize: 7.5, fontWeight: pw.FontWeight.bold)),
-                              pw.Text('NOTE : DELIVERY : IN A WEEK', style: pw.TextStyle(color: PdfColors.white, fontSize: 7.5, fontWeight: pw.FontWeight.bold)),
-                              pw.Text('NOTE : PAYMENT METHOD : IMPS / CHEQUE / CASH', style: pw.TextStyle(color: PdfColors.white, fontSize: 7.5, fontWeight: pw.FontWeight.bold)),
-                              pw.Text('NOTE : GST - EXTRA AND AS MENTIONED', style: pw.TextStyle(color: PdfColors.white, fontSize: 7.5, fontWeight: pw.FontWeight.bold)),
-                              pw.Text('OTHER CHARG - EXTRA', style: pw.TextStyle(color: PdfColor.fromHex('#EF4444'), fontSize: 7.5, fontWeight: pw.FontWeight.bold)),
-                              pw.Text('FREIGHT - EXTRA', style: pw.TextStyle(color: PdfColor.fromHex('#EF4444'), fontSize: 7.5, fontWeight: pw.FontWeight.bold)),
-                            ],
+                            children: (() {
+                              final rawTerms = quotation.terms.isNotEmpty
+                                  ? quotation.terms
+                                  : settings.standardTerms;
+                              if (rawTerms.isEmpty) {
+                                return [
+                                  pw.Text('NOTE : 100% ADVANCE PAYMENT', style: pw.TextStyle(color: PdfColors.white, fontSize: 7.5, fontWeight: pw.FontWeight.bold)),
+                                  pw.Text('NOTE : DELIVERY : IN A WEEK', style: pw.TextStyle(color: PdfColors.white, fontSize: 7.5, fontWeight: pw.FontWeight.bold)),
+                                  pw.Text('NOTE : PAYMENT METHOD : IMPS / CHEQUE / CASH', style: pw.TextStyle(color: PdfColors.white, fontSize: 7.5, fontWeight: pw.FontWeight.bold)),
+                                  pw.Text('NOTE : GST - EXTRA AND AS MENTIONED', style: pw.TextStyle(color: PdfColors.white, fontSize: 7.5, fontWeight: pw.FontWeight.bold)),
+                                  pw.Text('OTHER CHARG - EXTRA', style: pw.TextStyle(color: PdfColor.fromHex('#EF4444'), fontSize: 7.5, fontWeight: pw.FontWeight.bold)),
+                                  pw.Text('FREIGHT - EXTRA', style: pw.TextStyle(color: PdfColor.fromHex('#EF4444'), fontSize: 7.5, fontWeight: pw.FontWeight.bold)),
+                                ];
+                              }
+                              return rawTerms.map((term) {
+                                final cleanText = term.text
+                                    .replaceFirst(RegExp(r'^\d+\.\s*'), '')
+                                    .replaceFirst(RegExp(r'^NOTE\s*:\s*', caseSensitive: false), '')
+                                    .trim();
+                                final display = term.hasPrefix ? 'NOTE : $cleanText' : cleanText;
+                                final colorHex = term.color.trim().toLowerCase();
+                                final pdfColor = colorHex == '#ef4444'
+                                    ? PdfColor.fromHex('#EF4444')
+                                    : ((colorHex == '#e5a93c' || colorHex == '#fbbf24')
+                                        ? PdfColor.fromHex('#E5A93C')
+                                        : PdfColors.white);
+                                return pw.Padding(
+                                  padding: BankAccount.isBankTerm(term)
+                                      ? const pw.EdgeInsets.only(top: 3)
+                                      : pw.EdgeInsets.zero,
+                                  child: pw.Text(
+                                    display,
+                                    style: pw.TextStyle(color: pdfColor, fontSize: 7.5, fontWeight: pw.FontWeight.bold),
+                                  ),
+                                );
+                              }).toList();
+                            })(),
                           ),
                         ),
 

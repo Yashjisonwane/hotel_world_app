@@ -1,5 +1,140 @@
 import 'dart:convert';
 
+class BankAccount {
+  final String id;
+  final String label;
+  final String bankName;
+  final String accountHolder;
+  final String accountNumber;
+  final String ifscCode;
+  final String branch;
+  final String accountType;
+  final String upiId;
+
+  BankAccount({
+    required this.id,
+    required this.label,
+    required this.bankName,
+    required this.accountHolder,
+    required this.accountNumber,
+    required this.ifscCode,
+    this.branch = '',
+    this.accountType = 'Current',
+    this.upiId = '',
+  });
+
+  static List<BankAccount> defaultAccounts() => [
+        BankAccount(
+          id: 'bank-hotel-world',
+          label: 'Hotel World Indore (ICICI)',
+          bankName: 'ICICI Bank',
+          accountHolder: 'HOTEL WORLD INDORE',
+          accountNumber: '657205500610',
+          ifscCode: 'ICIC0006572',
+          branch: 'Rajmohalla (Indore)',
+          accountType: 'Current',
+          upiId: '',
+        ),
+        BankAccount(
+          id: 'bank-hotel-hub',
+          label: 'Hotel Hub Indore (ICICI)',
+          bankName: 'ICICI Bank',
+          accountHolder: 'HOTEL HUB INDORE',
+          accountNumber: '657205500626',
+          ifscCode: 'ICIC0006572',
+          branch: 'Rajmohalla (Indore)',
+          accountType: 'Current',
+          upiId: 'eazypay.11JPJNBA80AY461@icici',
+        ),
+      ];
+
+  String formatNoteLine() {
+    final parts = <String>[];
+    if (bankName.trim().isNotEmpty) parts.add('BANK : ${bankName.trim().toUpperCase()}');
+    if (accountHolder.trim().isNotEmpty) parts.add('A/C : ${accountHolder.trim().toUpperCase()}');
+    if (accountNumber.trim().isNotEmpty) parts.add('NO : ${accountNumber.trim()}');
+    if (ifscCode.trim().isNotEmpty) parts.add('IFSC : ${ifscCode.trim().toUpperCase()}');
+    if (branch.trim().isNotEmpty) parts.add('BRANCH : ${branch.trim().toUpperCase()}');
+    if (upiId.trim().isNotEmpty) parts.add('UPI : ${upiId.trim()}');
+    return parts.join(' | ');
+  }
+
+  static bool isBankTerm(StandardTerm t) {
+    if (t.id.startsWith('bank-detail-')) return true;
+    return RegExp(r'^BANK\s*:', caseSensitive: false).hasMatch(t.text.trim());
+  }
+
+  static List<StandardTerm> applyBankToTerms(List<StandardTerm> terms, BankAccount? bank) {
+    final base = terms.where((t) => !isBankTerm(t)).toList();
+    if (bank == null) return base;
+    final line = bank.formatNoteLine();
+    if (line.isEmpty) return base;
+    return [
+      ...base,
+      StandardTerm(
+        id: 'bank-detail-${bank.id}',
+        text: line,
+        color: '#E5A93C',
+        hasPrefix: false,
+      ),
+    ];
+  }
+
+  static String? detectSelectedBankId(List<StandardTerm> terms, List<BankAccount> accounts, [String? explicitBankId]) {
+    final bankList = accounts.isNotEmpty ? accounts : defaultAccounts();
+    for (final t in terms) {
+      if (isBankTerm(t)) {
+        if (t.id.startsWith('bank-detail-')) {
+          final id = t.id.replaceFirst('bank-detail-', '');
+          for (final b in bankList) {
+            if (b.id == id) return b.id;
+          }
+        }
+        for (final b in bankList) {
+          if (b.accountNumber.isNotEmpty && t.text.contains(b.accountNumber.trim())) {
+            return b.id;
+          }
+        }
+        return bankList.first.id;
+      }
+    }
+    if (explicitBankId != null && explicitBankId.isNotEmpty) {
+      for (final b in bankList) {
+        if (b.id == explicitBankId) return b.id;
+      }
+    }
+    return null;
+  }
+
+  factory BankAccount.fromJson(Map<String, dynamic> json) {
+    return BankAccount(
+      id: json['id']?.toString() ?? 'bank-${DateTime.now().millisecondsSinceEpoch}',
+      label: json['label']?.toString() ?? json['accountHolder']?.toString() ?? 'Bank Account',
+      bankName: json['bankName']?.toString() ?? 'ICICI Bank',
+      accountHolder: json['accountHolder']?.toString() ?? '',
+      accountNumber: json['accountNumber']?.toString() ?? '',
+      ifscCode: json['ifscCode']?.toString().toUpperCase() ?? '',
+      branch: json['branch']?.toString() ?? '',
+      accountType: json['accountType']?.toString() ?? 'Current',
+      upiId: json['upiId']?.toString() ?? '',
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'label': label,
+      'bankName': bankName,
+      'accountHolder': accountHolder,
+      'accountNumber': accountNumber,
+      'ifscCode': ifscCode,
+      'branch': branch,
+      'accountType': accountType,
+      'upiId': upiId,
+    };
+  }
+}
+
 class StandardTerm {
   final String id;
   final String text;
@@ -50,6 +185,7 @@ class CompanySettings {
   final String? ifscCode;
   final String? branch;
   final List<StandardTerm> standardTerms;
+  final List<BankAccount> bankAccounts;
 
   CompanySettings({
     this.id = 1,
@@ -69,6 +205,7 @@ class CompanySettings {
     this.ifscCode,
     this.branch,
     this.standardTerms = const [],
+    this.bankAccounts = const [],
   });
 
   factory CompanySettings.fromJson(Map<String, dynamic> json) {
@@ -103,6 +240,29 @@ class CompanySettings {
       ];
     }
 
+    List<BankAccount> banks = [];
+    if (json['bankAccounts'] != null && json['bankAccounts'] is List) {
+      for (var b in (json['bankAccounts'] as List)) {
+        if (b is Map) {
+          banks.add(BankAccount.fromJson(Map<String, dynamic>.from(b)));
+        }
+      }
+    } else if (json['termsAndConditions'] != null) {
+      try {
+        final parsed = jsonDecode(json['termsAndConditions'].toString());
+        if (parsed is Map && parsed['bankAccounts'] is List) {
+          for (var b in (parsed['bankAccounts'] as List)) {
+            if (b is Map) {
+              banks.add(BankAccount.fromJson(Map<String, dynamic>.from(b)));
+            }
+          }
+        }
+      } catch (_) {}
+    }
+    if (banks.isEmpty) {
+      banks = BankAccount.defaultAccounts();
+    }
+
     return CompanySettings(
       id: int.tryParse(json['id']?.toString() ?? '1') ?? 1,
       companyName: json['companyName']?.toString() ?? 'HOTEL WORLD',
@@ -121,6 +281,7 @@ class CompanySettings {
       ifscCode: json['ifscCode']?.toString(),
       branch: json['branch']?.toString(),
       standardTerms: terms,
+      bankAccounts: banks,
     );
   }
 
@@ -143,6 +304,7 @@ class CompanySettings {
       'ifscCode': ifscCode,
       'branch': branch,
       'standardTerms': standardTerms.map((t) => t.toJson()).toList(),
+      'bankAccounts': (bankAccounts.isNotEmpty ? bankAccounts : BankAccount.defaultAccounts()).map((b) => b.toJson()).toList(),
     };
   }
 }

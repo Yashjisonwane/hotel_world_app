@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import '../../constants/app_colors.dart';
 import '../../constants/api_constants.dart';
 import '../../models/quotation_item.dart';
+import '../../models/company_settings.dart';
 import '../../providers/quotation_provider.dart';
 import '../../providers/customer_provider.dart';
 import '../../providers/settings_provider.dart';
@@ -47,6 +48,7 @@ class _CreateQuotationScreenState extends State<CreateQuotationScreen> {
   bool _isInitialized = false;
   bool _isCustomerCardOpen = true;
   bool _isChargesCardOpen = true;
+  bool _isNotesCardOpen = true;
   bool _showOnlyUnpriced = false;
   Set<QuotationItem> _unpricedSnapshotItems = {};
 
@@ -78,6 +80,7 @@ class _CreateQuotationScreenState extends State<CreateQuotationScreen> {
       if (qp.items.isEmpty) {
         qp.addNewBlankRow();
       }
+      qp.initTermsIfEmpty(context.read<SettingsProvider>().settings.standardTerms);
 
       _isInitialized = true;
     }
@@ -1520,6 +1523,258 @@ class _CreateQuotationScreenState extends State<CreateQuotationScreen> {
                   ),
                 ],
               ),
+            ),
+
+            // ==============================================================
+            // 4.5 FOOTER NOTES & BANK DETAILS TOGGLE (2-Bank Picker)
+            // ==============================================================
+            Builder(
+              builder: (context) {
+                final sp = context.watch<SettingsProvider>();
+                final bankAccounts = sp.settings.bankAccounts.isNotEmpty
+                    ? sp.settings.bankAccounts
+                    : BankAccount.defaultAccounts();
+                final activeBankId = BankAccount.detectSelectedBankId(qp.terms, bankAccounts, qp.bankAccountId);
+                final isBankOn = activeBankId != null;
+
+                return Container(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF0F172A),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0xFF334155)),
+                  ),
+                  child: Column(
+                    children: [
+                      InkWell(
+                        onTap: () => setState(() => _isNotesCardOpen = !_isNotesCardOpen),
+                        borderRadius: BorderRadius.circular(12),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                          decoration: const BoxDecoration(
+                            color: Color(0xFF020617),
+                            borderRadius: BorderRadius.vertical(top: Radius.circular(12)),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                'Footer Notes & Bank (${qp.terms.length})',
+                                style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: Color(0xFFF59E0B)),
+                              ),
+                              Row(
+                                children: [
+                                  InkWell(
+                                    onTap: () => qp.toggleBankDetails(bankAccounts),
+                                    borderRadius: BorderRadius.circular(16),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                      decoration: BoxDecoration(
+                                        color: isBankOn ? const Color(0x33F59E0B) : const Color(0x14FFFFFF),
+                                        borderRadius: BorderRadius.circular(16),
+                                        border: Border.all(color: isBankOn ? const Color(0xFFF59E0B) : const Color(0x3DFFFFFF)),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(Icons.account_balance, size: 12, color: isBankOn ? const Color(0xFFFBBF24) : const Color(0xFFCBD5E1)),
+                                          const SizedBox(width: 4),
+                                          Text(
+                                            'Bank: ${isBankOn ? "ON" : "OFF"}',
+                                            style: TextStyle(
+                                              fontSize: 10.5,
+                                              fontWeight: FontWeight.w800,
+                                              color: isBankOn ? const Color(0xFFFBBF24) : const Color(0xFFCBD5E1),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Icon(_isNotesCardOpen ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down, size: 18, color: const Color(0xFF94A3B8)),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      if (_isNotesCardOpen)
+                        Padding(
+                          padding: const EdgeInsets.all(10),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (isBankOn) ...[
+                                Container(
+                                  padding: const EdgeInsets.all(8),
+                                  margin: const EdgeInsets.only(bottom: 8),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0x14F59E0B),
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(color: const Color(0x59F59E0B)),
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      const Text(
+                                        'SELECT BANK ACCOUNT FOR QUOTATION & PDF:',
+                                        style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: Color(0xFFFBBF24)),
+                                      ),
+                                      const SizedBox(height: 6),
+                                      Row(
+                                        children: bankAccounts.map((bank) {
+                                          final selected = bank.id == activeBankId;
+                                          final last4 = bank.accountNumber.length >= 4
+                                              ? bank.accountNumber.substring(bank.accountNumber.length - 4)
+                                              : bank.accountNumber;
+                                          return Expanded(
+                                            child: Padding(
+                                              padding: const EdgeInsets.symmetric(horizontal: 3),
+                                              child: InkWell(
+                                                onTap: () => qp.selectBankAccount(bank),
+                                                borderRadius: BorderRadius.circular(6),
+                                                child: Container(
+                                                  padding: const EdgeInsets.all(7),
+                                                  decoration: BoxDecoration(
+                                                    color: selected ? const Color(0x40F59E0B) : const Color(0x0DFFFFFF),
+                                                    borderRadius: BorderRadius.circular(6),
+                                                    border: Border.all(
+                                                      color: selected ? const Color(0xFFFBBF24) : const Color(0x33FFFFFF),
+                                                      width: selected ? 1.5 : 1,
+                                                    ),
+                                                  ),
+                                                  child: Column(
+                                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                                    children: [
+                                                      Text(
+                                                        bank.accountHolder.isNotEmpty ? bank.accountHolder : bank.label,
+                                                        style: TextStyle(
+                                                          fontSize: 10,
+                                                          fontWeight: FontWeight.w800,
+                                                          color: selected ? const Color(0xFFFEF3C7) : Colors.white,
+                                                        ),
+                                                        maxLines: 1,
+                                                        overflow: TextOverflow.ellipsis,
+                                                      ),
+                                                      Text(
+                                                        '${bank.bankName} • $last4',
+                                                        style: const TextStyle(fontSize: 9, color: Color(0xFFCBD5E1)),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                          );
+                                        }).toList(),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                              Row(
+                                children: [
+                                  OutlinedButton.icon(
+                                    onPressed: qp.addCustomTerm,
+                                    icon: const Icon(Icons.add, size: 13, color: Colors.white),
+                                    label: const Text('Add Note', style: TextStyle(fontSize: 11, color: Colors.white)),
+                                    style: OutlinedButton.styleFrom(
+                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                      side: const BorderSide(color: Color(0x47FFFFFF)),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  OutlinedButton.icon(
+                                    onPressed: () => qp.resetTermsToDefault(sp.settings.standardTerms),
+                                    icon: const Icon(Icons.refresh, size: 12, color: Color(0xFF94A3B8)),
+                                    label: const Text('Reset', style: TextStyle(fontSize: 10.5, color: Color(0xFF94A3B8))),
+                                    style: OutlinedButton.styleFrom(
+                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                      side: const BorderSide(color: Color(0x33FFFFFF)),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 6),
+                              ...List.generate(qp.terms.length, (idx) {
+                                final term = qp.terms[idx];
+                                final cLower = term.color.toLowerCase();
+                                final isRed = cLower == '#ef4444';
+                                final isGold = cLower == '#e5a93c' || cLower == '#fbbf24';
+                                final textColor = isRed
+                                    ? const Color(0xFFEF4444)
+                                    : (isGold ? const Color(0xFFE5A93C) : Colors.white);
+                                return Container(
+                                  margin: const EdgeInsets.only(bottom: 5),
+                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0x0FFFFFFF),
+                                    borderRadius: BorderRadius.circular(6),
+                                    border: Border.all(color: const Color(0x1AFFFFFF)),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      InkWell(
+                                        onTap: () => qp.toggleTermPrefix(idx),
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
+                                          decoration: BoxDecoration(
+                                            color: term.hasPrefix ? const Color(0x33F59E0B) : const Color(0x14FFFFFF),
+                                            borderRadius: BorderRadius.circular(4),
+                                            border: Border.all(color: term.hasPrefix ? const Color(0xFFF59E0B) : const Color(0x33FFFFFF)),
+                                          ),
+                                          child: Text(
+                                            term.hasPrefix ? 'NOTE' : 'PLAIN',
+                                            style: TextStyle(fontSize: 8.5, fontWeight: FontWeight.w800, color: term.hasPrefix ? const Color(0xFFFBBF24) : const Color(0xFF94A3B8)),
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Expanded(
+                                        child: TextFormField(
+                                          key: ValueKey('term-${term.id}-$idx'),
+                                          initialValue: term.text,
+                                          style: TextStyle(color: textColor, fontSize: 11, fontWeight: FontWeight.w700),
+                                          decoration: const InputDecoration(
+                                            isDense: true,
+                                            border: InputBorder.none,
+                                            contentPadding: EdgeInsets.symmetric(vertical: 2),
+                                          ),
+                                          onChanged: (v) => qp.updateTermText(idx, v),
+                                        ),
+                                      ),
+                                      InkWell(
+                                        onTap: () => qp.cycleTermColor(idx),
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
+                                          decoration: BoxDecoration(
+                                            color: isRed ? const Color(0xFFEF4444) : (isGold ? const Color(0xFFE5A93C) : Colors.white),
+                                            borderRadius: BorderRadius.circular(4),
+                                          ),
+                                          child: Text(
+                                            isRed ? 'RED' : (isGold ? 'GOLD' : 'WHITE'),
+                                            style: TextStyle(fontSize: 8.5, fontWeight: FontWeight.w900, color: isRed ? Colors.white : Colors.black),
+                                          ),
+                                        ),
+                                      ),
+                                      IconButton(
+                                        onPressed: () => qp.deleteTerm(idx),
+                                        icon: const Icon(Icons.delete_outline, size: 15, color: Color(0xFF94A3B8)),
+                                        constraints: const BoxConstraints(),
+                                        padding: const EdgeInsets.only(left: 4),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              }),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                );
+              },
             ),
 
             // ==============================================================
