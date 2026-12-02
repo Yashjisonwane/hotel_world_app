@@ -54,6 +54,7 @@ class _InlineItemCardState extends State<InlineItemCard> {
   late TextEditingController _mrpCtrl;
   late TextEditingController _discCtrl;
 
+  bool _showMarginTools = false;
   bool _isEditingMargin = false;
   final TextEditingController _customMarginCtrl = TextEditingController();
 
@@ -1236,19 +1237,22 @@ class _InlineItemCardState extends State<InlineItemCard> {
                           children: [
                             const Text('QTY:', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFF475569))),
                             const SizedBox(height: 3),
-                            TextField(
-                              controller: _qtyCtrl,
-                              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                              textAlign: TextAlign.center,
-                              onChanged: (_) => _notifyChange(),
-                              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: Color(0xFF0F172A)),
-                              decoration: InputDecoration(
-                                contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-                                isDense: true,
-                                fillColor: AppColors.white,
-                                filled: true,
-                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: Color(0xFFCBD5E1), width: 1.5)),
-                                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: Color(0xFFCBD5E1), width: 1.5)),
+                            SizedBox(
+                              height: 38,
+                              child: TextField(
+                                controller: _qtyCtrl,
+                                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                textAlign: TextAlign.center,
+                                onChanged: (_) => _notifyChange(),
+                                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: Color(0xFF0F172A)),
+                                decoration: InputDecoration(
+                                  contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+                                  isDense: true,
+                                  fillColor: AppColors.white,
+                                  filled: true,
+                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: Color(0xFFCBD5E1), width: 1.5)),
+                                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: Color(0xFFCBD5E1), width: 1.5)),
+                                ),
                               ),
                             ),
                           ],
@@ -1469,19 +1473,22 @@ class _InlineItemCardState extends State<InlineItemCard> {
                           children: [
                             const Text('QTY:', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFF475569))),
                             const SizedBox(height: 3),
-                            TextField(
-                              controller: _qtyCtrl,
-                              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                              textAlign: TextAlign.center,
-                              onChanged: (_) => _notifyChange(),
-                              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: Color(0xFF0F172A)),
-                              decoration: InputDecoration(
-                                contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-                                isDense: true,
-                                fillColor: AppColors.white,
-                                filled: true,
-                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: Color(0xFFCBD5E1), width: 1.5)),
-                                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: Color(0xFFCBD5E1), width: 1.5)),
+                            SizedBox(
+                              height: 38,
+                              child: TextField(
+                                controller: _qtyCtrl,
+                                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                textAlign: TextAlign.center,
+                                onChanged: (_) => _notifyChange(),
+                                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: Color(0xFF0F172A)),
+                                decoration: InputDecoration(
+                                  contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+                                  isDense: true,
+                                  fillColor: AppColors.white,
+                                  filled: true,
+                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: Color(0xFFCBD5E1), width: 1.5)),
+                                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: Color(0xFFCBD5E1), width: 1.5)),
+                                ),
                               ),
                             ),
                           ],
@@ -1533,66 +1540,25 @@ class _InlineItemCardState extends State<InlineItemCard> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                const Text('RATE (₹):', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFF475569))),
-                                InkWell(
-                                  onTap: () {
-                                    setState(() {
-                                      widget.item.isGstInclusive = !widget.item.isGstInclusive;
-                                    });
-                                    _notifyChange();
-                                  },
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      SizedBox(
-                                        width: 14,
-                                        height: 14,
-                                        child: Checkbox(
-                                          value: widget.item.isGstInclusive || RegExp(r'\binc[\s.]*gst\b', caseSensitive: false).hasMatch(widget.item.name),
-                                          onChanged: (val) {
-                                            setState(() {
-                                              widget.item.isGstInclusive = val ?? false;
-                                            });
-                                            _notifyChange();
-                                          },
-                                          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                          activeColor: const Color(0xFF15803D),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 2),
-                                      Text(
-                                        'Inc. GST',
-                                        style: TextStyle(
-                                          fontSize: 9.5,
-                                          fontWeight: FontWeight.bold,
-                                          color: (widget.item.isGstInclusive || RegExp(r'\binc[\s.]*gst\b', caseSensitive: false).hasMatch(widget.item.name))
-                                              ? const Color(0xFF15803D)
-                                              : const Color(0xFF64748B),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
+                            const Text('RATE (₹):', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFF475569))),
                             const SizedBox(height: 3),
-                            TextField(
-                              controller: _priceCtrl,
-                              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                              textAlign: TextAlign.right,
-                              onChanged: (_) => _notifyChange(),
-                              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: Color(0xFF0F172A)),
-                              decoration: InputDecoration(
-                                hintText: '0.00',
-                                contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-                                isDense: true,
-                                fillColor: AppColors.white,
-                                filled: true,
-                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: Color(0xFFCBD5E1), width: 1.5)),
-                                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: Color(0xFFCBD5E1), width: 1.5)),
+                            SizedBox(
+                              height: 38,
+                              child: TextField(
+                                controller: _priceCtrl,
+                                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                textAlign: TextAlign.right,
+                                onChanged: (_) => _notifyChange(),
+                                style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: Color(0xFF0F172A)),
+                                decoration: InputDecoration(
+                                  hintText: '0.00',
+                                  contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                                  isDense: true,
+                                  fillColor: AppColors.white,
+                                  filled: true,
+                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: Color(0xFFCBD5E1), width: 1.5)),
+                                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: Color(0xFFCBD5E1), width: 1.5)),
+                                ),
                               ),
                             ),
                           ],
@@ -1604,296 +1570,375 @@ class _InlineItemCardState extends State<InlineItemCard> {
 
                 const SizedBox(height: 8),
 
-                // SECRET COMMISSION & MARGIN / DISCOUNT CONTROLS (Exact Web Mirror)
-                Container(
-                  margin: const EdgeInsets.only(top: 2, bottom: 6),
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFEFCE8),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: const Color(0xFFFEF08A)),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // 1. MARGIN / MARKUP ROW
-                      Wrap(
-                        spacing: 5,
-                        runSpacing: 4,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          if (widget.item.purchasePrice != null && widget.item.purchasePrice! > 0)
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFFEF3C7),
-                                borderRadius: BorderRadius.circular(4),
-                                border: Border.all(color: const Color(0xFFF59E0B)),
-                              ),
-                              child: Text(
-                                'Buy: ₹${widget.item.purchasePrice!.toStringAsFixed(0)}',
-                                style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: Color(0xFFB45309)),
-                              ),
-                            ),
-                          if (_isEditingMargin)
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFEFF6FF),
-                                borderRadius: BorderRadius.circular(4),
-                                border: Border.all(color: const Color(0xFF3B82F6), width: 1.5),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Text('+', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF1D4ED8))),
-                                  const SizedBox(width: 2),
-                                  SizedBox(
-                                    width: 42,
-                                    height: 22,
-                                    child: TextField(
-                                      controller: _customMarginCtrl,
-                                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                                      textAlign: TextAlign.center,
-                                      autofocus: true,
-                                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF1D4ED8)),
-                                      decoration: const InputDecoration(
-                                        hintText: '18',
-                                        isDense: true,
-                                        contentPadding: EdgeInsets.symmetric(vertical: 2, horizontal: 2),
-                                        border: InputBorder.none,
-                                      ),
-                                    ),
-                                  ),
-                                  const Text('%', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF1D4ED8))),
-                                  const SizedBox(width: 4),
-                                  InkWell(
-                                    onTap: () {
-                                      final val = double.tryParse(_customMarginCtrl.text.trim());
-                                      if (val != null) _applyMarginPercent(val);
-                                      setState(() => _isEditingMargin = false);
-                                    },
-                                    child: Container(
-                                      padding: const EdgeInsets.all(3),
-                                      decoration: BoxDecoration(color: const Color(0xFF2563EB), borderRadius: BorderRadius.circular(3)),
-                                      child: const Icon(Icons.check, size: 12, color: Colors.white),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 3),
-                                  InkWell(
-                                    onTap: () => setState(() => _isEditingMargin = false),
-                                    child: Container(
-                                      padding: const EdgeInsets.all(3),
-                                      decoration: BoxDecoration(color: const Color(0xFFE2E8F0), borderRadius: BorderRadius.circular(3)),
-                                      child: const Icon(Icons.close, size: 12, color: Color(0xFF64748B)),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            )
-                          else ...[
-                            for (final pct in [5.0, 10.0, 12.5, 15.0, 20.0])
-                              InkWell(
-                                onTap: () => _applyMarginPercent(pct),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFF2563EB),
-                                    borderRadius: BorderRadius.circular(4),
-                                  ),
-                                  child: Text(
-                                    '+${pct % 1 == 0 ? pct.toInt().toString() : pct.toString()}%',
-                                    style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w900, color: Colors.white),
-                                  ),
-                                ),
-                              ),
-                            InkWell(
-                              onTap: () {
-                                _customMarginCtrl.text = '';
-                                setState(() {
-                                  _isEditingMargin = true;
-                                  _isEditingDisc = false;
-                                });
-                              },
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFEFF6FF),
-                                  borderRadius: BorderRadius.circular(4),
-                                  border: Border.all(color: const Color(0xFF93C5FD)),
-                                ),
-                                child: const Text(
-                                  '+%',
-                                  style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w900, color: Color(0xFF1D4ED8)),
-                                ),
-                              ),
-                            ),
-                            InkWell(
-                              onTap: _roundPriceToNearest,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFF59E0B),
-                                  borderRadius: BorderRadius.circular(4),
-                                ),
-                                child: const Text(
-                                  '≈₹',
-                                  style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w900, color: Colors.white),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ],
+                // CLEAN COLLAPSIBLE MARGIN / DISCOUNT + INC. GST TOOLBAR
+                Builder(
+                  builder: (_) {
+                    final showTools = _showMarginTools || _isEditingMargin || _isEditingDisc;
+                    final hasDisc = (widget.item.discountPercent ?? 0) > 0;
+                    final hasBuy = widget.item.purchasePrice != null && widget.item.purchasePrice! > 0;
+                    final isIncGst = widget.item.isGstInclusive || RegExp(r'\binc[\s.]*gst\b', caseSensitive: false).hasMatch(widget.item.name);
+
+                    return Container(
+                      margin: const EdgeInsets.only(top: 2, bottom: 6),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF8FAFC),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: const Color(0xFFE2E8F0)),
                       ),
-
-                      const SizedBox(height: 6),
-
-                      // 2. DISCOUNT ROW (Matching Web ItemCostMarginWidget)
-                      Wrap(
-                        spacing: 5,
-                        runSpacing: 4,
-                        crossAxisAlignment: WrapCrossAlignment.center,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
-                            'Disc:',
-                            style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: Color(0xFFDC2626)),
-                          ),
-                          if (_isEditingDisc)
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFFEF2F2),
-                                borderRadius: BorderRadius.circular(4),
-                                border: Border.all(color: const Color(0xFFEF4444), width: 1.5),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Text('−', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFFDC2626))),
-                                  const SizedBox(width: 2),
-                                  SizedBox(
-                                    width: 42,
-                                    height: 22,
-                                    child: TextField(
-                                      controller: _customDiscCtrl,
-                                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                                      textAlign: TextAlign.center,
-                                      autofocus: true,
-                                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFFDC2626)),
-                                      decoration: const InputDecoration(
-                                        hintText: '48',
-                                        isDense: true,
-                                        contentPadding: EdgeInsets.symmetric(vertical: 2, horizontal: 2),
-                                        border: InputBorder.none,
+                          // Compact 1-Line Header Strip
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Wrap(
+                                  spacing: 5,
+                                  runSpacing: 4,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    if (hasBuy)
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFFFEF3C7),
+                                          borderRadius: BorderRadius.circular(4),
+                                          border: Border.all(color: const Color(0xFFFDE68A)),
+                                        ),
+                                        child: Text(
+                                          'Buy: ₹${widget.item.purchasePrice!.toStringAsFixed(0)}',
+                                          style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: Color(0xFFB45309)),
+                                        ),
+                                      ),
+                                    if (hasDisc)
+                                      InkWell(
+                                        onTap: _removeDiscount,
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFFFEE2E2),
+                                            borderRadius: BorderRadius.circular(4),
+                                            border: Border.all(color: const Color(0xFFFCA5A5)),
+                                          ),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Text(
+                                                '−${(widget.item.discountPercent ?? 0).toStringAsFixed(0)}% (MRP ₹${(widget.item.mrp ?? widget.item.price).toStringAsFixed(0)})',
+                                                style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: Color(0xFFB91C1C)),
+                                              ),
+                                              const SizedBox(width: 3),
+                                              const Icon(Icons.close, size: 10, color: Color(0xFFB91C1C)),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    // Inc. GST Pill Toggle
+                                    InkWell(
+                                      onTap: () {
+                                        setState(() {
+                                          widget.item.isGstInclusive = !widget.item.isGstInclusive;
+                                        });
+                                        _notifyChange();
+                                      },
+                                      borderRadius: BorderRadius.circular(5),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                        decoration: BoxDecoration(
+                                          color: isIncGst ? const Color(0xFFECFDF5) : AppColors.white,
+                                          borderRadius: BorderRadius.circular(5),
+                                          border: Border.all(color: isIncGst ? const Color(0xFF86EFAC) : const Color(0xFFCBD5E1)),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(
+                                              isIncGst ? Icons.check_box : Icons.check_box_outline_blank,
+                                              size: 13,
+                                              color: isIncGst ? const Color(0xFF15803D) : const Color(0xFF64748B),
+                                            ),
+                                            const SizedBox(width: 3),
+                                            Text(
+                                              'Inc. GST',
+                                              style: TextStyle(
+                                                fontSize: 10,
+                                                fontWeight: FontWeight.w700,
+                                                color: isIncGst ? const Color(0xFF15803D) : const Color(0xFF64748B),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
                                       ),
                                     ),
-                                  ),
-                                  const Text('%', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFFDC2626))),
-                                  const SizedBox(width: 4),
-                                  InkWell(
-                                    onTap: () {
-                                      final val = double.tryParse(_customDiscCtrl.text.trim());
-                                      if (val != null && val > 0) {
-                                        _applyDiscountPercent(val);
-                                      } else if (val == 0) {
-                                        _removeDiscount();
-                                      }
-                                      setState(() => _isEditingDisc = false);
-                                    },
-                                    child: Container(
-                                      padding: const EdgeInsets.all(3),
-                                      decoration: BoxDecoration(color: const Color(0xFFDC2626), borderRadius: BorderRadius.circular(3)),
-                                      child: const Icon(Icons.check, size: 12, color: Colors.white),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 3),
-                                  InkWell(
-                                    onTap: () => setState(() => _isEditingDisc = false),
-                                    child: Container(
-                                      padding: const EdgeInsets.all(3),
-                                      decoration: BoxDecoration(color: const Color(0xFFE2E8F0), borderRadius: BorderRadius.circular(3)),
-                                      child: const Icon(Icons.close, size: 12, color: Color(0xFF64748B)),
-                                    ),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
-                            )
-                          else ...[
-                            for (final d in [5.0, 10.0, 15.0, 20.0])
+                              const SizedBox(width: 6),
                               InkWell(
-                                onTap: () => _applyDiscountPercent(d),
+                                onTap: () => setState(() => _showMarginTools = !_showMarginTools),
+                                borderRadius: BorderRadius.circular(5),
                                 child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                                   decoration: BoxDecoration(
-                                    color: (widget.item.discountPercent == d) ? const Color(0xFFDC2626) : const Color(0xFFFEF2F2),
-                                    borderRadius: BorderRadius.circular(4),
-                                    border: Border.all(color: const Color(0xFFFCA5A5)),
+                                    color: showTools ? const Color(0xFFEFF6FF) : AppColors.white,
+                                    borderRadius: BorderRadius.circular(5),
+                                    border: Border.all(color: showTools ? const Color(0xFF93C5FD) : const Color(0xFFCBD5E1)),
                                   ),
                                   child: Text(
-                                    '-${d.toInt()}%',
+                                    showTools ? 'Hide ▲' : '± Margin / Disc ▾',
                                     style: TextStyle(
-                                      fontSize: 9.5,
-                                      fontWeight: FontWeight.w900,
-                                      color: (widget.item.discountPercent == d) ? Colors.white : const Color(0xFFDC2626),
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w800,
+                                      color: showTools ? const Color(0xFF1D4ED8) : const Color(0xFF475569),
                                     ),
                                   ),
                                 ),
                               ),
-                            InkWell(
-                              onTap: () {
-                                _customDiscCtrl.text = (widget.item.discountPercent != null && widget.item.discountPercent! > 0)
-                                    ? ((widget.item.discountPercent == widget.item.discountPercent!.roundToDouble())
-                                        ? widget.item.discountPercent!.toInt().toString()
-                                        : widget.item.discountPercent!.toString())
-                                    : '';
-                                setState(() {
-                                  _isEditingDisc = true;
-                                  _isEditingMargin = false;
-                                });
-                              },
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFFEE2E2),
-                                  borderRadius: BorderRadius.circular(4),
-                                  border: Border.all(color: const Color(0xFFF87171)),
-                                ),
-                                child: Text(
-                                  (widget.item.discountPercent != null && ![5.0, 10.0, 15.0, 20.0].contains(widget.item.discountPercent))
-                                      ? '-${widget.item.discountPercent! % 1 == 0 ? widget.item.discountPercent!.toInt() : widget.item.discountPercent}%'
-                                      : '-%',
-                                  style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w900, color: Color(0xFFB91C1C)),
-                                ),
-                              ),
-                            ),
-                            if ((widget.item.discountPercent ?? 0) > 0)
-                              InkWell(
-                                onTap: _removeDiscount,
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFFEE2E2),
-                                    borderRadius: BorderRadius.circular(4),
-                                    border: Border.all(color: const Color(0xFFEF4444)),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Text(
-                                        'MRP ₹${(widget.item.mrp ?? widget.item.price).toStringAsFixed(0)} Less ${(widget.item.discountPercent ?? 0).toStringAsFixed(0)}%',
-                                        style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w900, color: Color(0xFFB91C1C)),
+                            ],
+                          ),
+
+                          if (showTools) ...[
+                            const SizedBox(height: 8),
+                            // 1. MARGIN / MARKUP ROW
+                            Wrap(
+                              spacing: 5,
+                              runSpacing: 5,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                const Text('Margin:', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFF1E40AF))),
+                                if (_isEditingMargin)
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFEFF6FF),
+                                      borderRadius: BorderRadius.circular(5),
+                                      border: Border.all(color: const Color(0xFF3B82F6), width: 1.5),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        const Text('+', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF1D4ED8))),
+                                        const SizedBox(width: 2),
+                                        SizedBox(
+                                          width: 42,
+                                          height: 22,
+                                          child: TextField(
+                                            controller: _customMarginCtrl,
+                                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                            textAlign: TextAlign.center,
+                                            autofocus: true,
+                                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF1D4ED8)),
+                                            decoration: const InputDecoration(
+                                              hintText: '18',
+                                              isDense: true,
+                                              contentPadding: EdgeInsets.symmetric(vertical: 2, horizontal: 2),
+                                              border: InputBorder.none,
+                                            ),
+                                          ),
+                                        ),
+                                        const Text('%', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF1D4ED8))),
+                                        const SizedBox(width: 4),
+                                        InkWell(
+                                          onTap: () {
+                                            final val = double.tryParse(_customMarginCtrl.text.trim());
+                                            if (val != null) _applyMarginPercent(val);
+                                            setState(() => _isEditingMargin = false);
+                                          },
+                                          child: Container(
+                                            padding: const EdgeInsets.all(3),
+                                            decoration: BoxDecoration(color: const Color(0xFF2563EB), borderRadius: BorderRadius.circular(3)),
+                                            child: const Icon(Icons.check, size: 12, color: Colors.white),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 3),
+                                        InkWell(
+                                          onTap: () => setState(() => _isEditingMargin = false),
+                                          child: Container(
+                                            padding: const EdgeInsets.all(3),
+                                            decoration: BoxDecoration(color: const Color(0xFFE2E8F0), borderRadius: BorderRadius.circular(3)),
+                                            child: const Icon(Icons.close, size: 12, color: Color(0xFF64748B)),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  )
+                                else ...[
+                                  for (final pct in [5.0, 10.0, 12.5, 15.0, 20.0])
+                                    InkWell(
+                                      onTap: () => _applyMarginPercent(pct),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFFEFF6FF),
+                                          borderRadius: BorderRadius.circular(5),
+                                          border: Border.all(color: const Color(0xFFBFDBFE)),
+                                        ),
+                                        child: Text(
+                                          '+${pct % 1 == 0 ? pct.toInt().toString() : pct.toString()}%',
+                                          style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFF1D4ED8)),
+                                        ),
                                       ),
-                                      const SizedBox(width: 3),
-                                      const Icon(Icons.close, size: 10, color: Color(0xFFB91C1C)),
-                                    ],
+                                    ),
+                                  InkWell(
+                                    onTap: () {
+                                      _customMarginCtrl.text = '';
+                                      setState(() {
+                                        _isEditingMargin = true;
+                                        _isEditingDisc = false;
+                                      });
+                                    },
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.white,
+                                        borderRadius: BorderRadius.circular(5),
+                                        border: Border.all(color: const Color(0xFF93C5FD)),
+                                      ),
+                                      child: const Text('+% Custom', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFF1D4ED8))),
+                                    ),
                                   ),
-                                ),
-                              ),
+                                  InkWell(
+                                    onTap: _roundPriceToNearest,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFFEF3C7),
+                                        borderRadius: BorderRadius.circular(5),
+                                        border: Border.all(color: const Color(0xFFFDE68A)),
+                                      ),
+                                      child: const Text('≈₹ Round', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFFB45309))),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+
+                            const SizedBox(height: 6),
+
+                            // 2. DISCOUNT ROW
+                            Wrap(
+                              spacing: 5,
+                              runSpacing: 5,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                const Text('Disc:', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFFDC2626))),
+                                if (_isEditingDisc)
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFFEF2F2),
+                                      borderRadius: BorderRadius.circular(5),
+                                      border: Border.all(color: const Color(0xFFEF4444), width: 1.5),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        const Text('−', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFFDC2626))),
+                                        const SizedBox(width: 2),
+                                        SizedBox(
+                                          width: 42,
+                                          height: 22,
+                                          child: TextField(
+                                            controller: _customDiscCtrl,
+                                            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                            textAlign: TextAlign.center,
+                                            autofocus: true,
+                                            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFFDC2626)),
+                                            decoration: const InputDecoration(
+                                              hintText: '10',
+                                              isDense: true,
+                                              contentPadding: EdgeInsets.symmetric(vertical: 2, horizontal: 2),
+                                              border: InputBorder.none,
+                                            ),
+                                          ),
+                                        ),
+                                        const Text('%', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFFDC2626))),
+                                        const SizedBox(width: 4),
+                                        InkWell(
+                                          onTap: () {
+                                            final val = double.tryParse(_customDiscCtrl.text.trim());
+                                            if (val != null && val > 0) {
+                                              _applyDiscountPercent(val);
+                                            } else if (val == 0) {
+                                              _removeDiscount();
+                                            }
+                                            setState(() => _isEditingDisc = false);
+                                          },
+                                          child: Container(
+                                            padding: const EdgeInsets.all(3),
+                                            decoration: BoxDecoration(color: const Color(0xFFDC2626), borderRadius: BorderRadius.circular(3)),
+                                            child: const Icon(Icons.check, size: 12, color: Colors.white),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 3),
+                                        InkWell(
+                                          onTap: () => setState(() => _isEditingDisc = false),
+                                          child: Container(
+                                            padding: const EdgeInsets.all(3),
+                                            decoration: BoxDecoration(color: const Color(0xFFE2E8F0), borderRadius: BorderRadius.circular(3)),
+                                            child: const Icon(Icons.close, size: 12, color: Color(0xFF64748B)),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  )
+                                else ...[
+                                  for (final d in [5.0, 10.0, 15.0, 20.0])
+                                    InkWell(
+                                      onTap: () => _applyDiscountPercent(d),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                                        decoration: BoxDecoration(
+                                          color: (widget.item.discountPercent == d) ? const Color(0xFFDC2626) : const Color(0xFFFEF2F2),
+                                          borderRadius: BorderRadius.circular(5),
+                                          border: Border.all(color: const Color(0xFFFCA5A5)),
+                                        ),
+                                        child: Text(
+                                          '-${d.toInt()}%',
+                                          style: TextStyle(
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w800,
+                                            color: (widget.item.discountPercent == d) ? Colors.white : const Color(0xFFDC2626),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  InkWell(
+                                    onTap: () {
+                                      _customDiscCtrl.text = (widget.item.discountPercent != null && widget.item.discountPercent! > 0)
+                                          ? ((widget.item.discountPercent == widget.item.discountPercent!.roundToDouble())
+                                              ? widget.item.discountPercent!.toInt().toString()
+                                              : widget.item.discountPercent!.toString())
+                                          : '';
+                                      setState(() {
+                                        _isEditingDisc = true;
+                                        _isEditingMargin = false;
+                                      });
+                                    },
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFFEE2E2),
+                                        borderRadius: BorderRadius.circular(5),
+                                        border: Border.all(color: const Color(0xFFF87171)),
+                                      ),
+                                      child: Text(
+                                        (widget.item.discountPercent != null && ![5.0, 10.0, 15.0, 20.0].contains(widget.item.discountPercent))
+                                            ? '-${widget.item.discountPercent! % 1 == 0 ? widget.item.discountPercent!.toInt() : widget.item.discountPercent}%'
+                                            : '-% Custom',
+                                        style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFFB91C1C)),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
                           ],
                         ],
                       ),
-                    ],
-                  ),
+                    );
+                  },
                 ),
 
                 // ROW TOTAL BOX (Screenshot 3)

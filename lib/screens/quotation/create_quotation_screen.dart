@@ -487,7 +487,7 @@ class _CreateQuotationScreenState extends State<CreateQuotationScreen> {
                             const SizedBox(width: 4),
                             Flexible(
                               child: Text(
-                                isMachinery ? 'Machinery: ON' : 'Machinery: OFF',
+                                isMachinery ? 'Machinery' : 'Standard',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
@@ -536,7 +536,7 @@ class _CreateQuotationScreenState extends State<CreateQuotationScreen> {
                             const SizedBox(width: 4),
                             Flexible(
                               child: Text(
-                                qp.gstMode == 'WITH_GST' ? 'GST: ON' : 'GST: 🚫 OFF',
+                                qp.gstMode == 'WITH_GST' ? 'GST: ON' : 'GST: OFF',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
@@ -579,7 +579,7 @@ class _CreateQuotationScreenState extends State<CreateQuotationScreen> {
                             const SizedBox(width: 4),
                             Flexible(
                               child: Text(
-                                isPhotoMode ? 'Photos: ON' : 'Photos: OFF',
+                                isPhotoMode ? 'Photos: ON' : 'Photos',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
