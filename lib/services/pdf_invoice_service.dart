@@ -9,6 +9,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:dio/dio.dart';
 import '../constants/api_constants.dart';
 import '../models/quotation.dart';
+import '../models/quotation_item.dart';
 import '../models/company_settings.dart';
 import 'storage_service.dart';
 
@@ -98,7 +99,10 @@ class PdfInvoiceService {
       }
     }
 
+    final dashChar = fontLoaded ? '—' : '-';
     final hasGst = quotation.hasGst;
+    final showGstRateCol = hasGst;
+    final showTaxBreakdownCols = quotation.showTaxBreakdownCols;
     final docTitle = quotation.documentTitle.isNotEmpty ? quotation.documentTitle.toUpperCase() : 'QUOTATION';
     final isMachinery = quotation.quotationType == 'MACHINERY';
     final hasItemDiscounts = quotation.items.any((it) => (it.discountPercent != null && it.discountPercent! > 0));
@@ -342,9 +346,254 @@ class PdfInvoiceService {
             ),
 
             // ==============================================================
-            // 4. ITEMS TABLE (Flows and splits across pages automatically)
+            // 4. ITEMS TABLE (Machinery 10-col OR Standard layout)
             // ==============================================================
-            pw.Table(
+            if (isMachinery) ...(() {
+              // Group items cleanly by section preserving order
+              final sectionNames = <String>[];
+              final grouped = <String, List<QuotationItem>>{};
+              for (final it in quotation.items) {
+                final sec = (it.section ?? '').trim();
+                if (!grouped.containsKey(sec)) {
+                  sectionNames.add(sec);
+                  grouped[sec] = <QuotationItem>[];
+                }
+                grouped[sec]!.add(it);
+              }
+
+              final machCols = <int, pw.TableColumnWidth>{};
+              int cIdx = 0;
+              machCols[cIdx++] = const pw.FixedColumnWidth(22); // S.N.
+              machCols[cIdx++] = pw.FixedColumnWidth(isPhotoMode ? 88 : 102); // PARTICULAR
+              if (isPhotoMode) machCols[cIdx++] = const pw.FixedColumnWidth(42); // IMAGE
+              machCols[cIdx++] = const pw.FlexColumnWidth(2.6); // SPECIFICATION
+              if (showGstRateCol) machCols[cIdx++] = const pw.FixedColumnWidth(48); // GST %
+              machCols[cIdx++] = const pw.FixedColumnWidth(36); // QTY
+              machCols[cIdx++] = const pw.FixedColumnWidth(46); // RATE
+              machCols[cIdx++] = const pw.FixedColumnWidth(52); // AMOUNT
+              if (showTaxBreakdownCols) {
+                machCols[cIdx++] = const pw.FixedColumnWidth(48); // GST AMOUNT
+                machCols[cIdx++] = const pw.FixedColumnWidth(56); // WITH TAX
+              }
+
+              int machSn = 0;
+              final rows = <pw.TableRow>[
+                pw.TableRow(
+                  decoration: const pw.BoxDecoration(color: PdfColors.white),
+                  children: [
+                    _buildTh('S.N.', align: pw.TextAlign.center),
+                    _buildTh('PARTICULAR', align: pw.TextAlign.left),
+                    if (isPhotoMode) _buildTh('IMAGE', align: pw.TextAlign.center),
+                    _buildTh('SPECIFICATION', align: pw.TextAlign.left),
+                    if (showGstRateCol) _buildTh('GST %', align: pw.TextAlign.center),
+                    _buildTh('QTY', align: pw.TextAlign.center),
+                    _buildTh('RATE', align: pw.TextAlign.right),
+                    _buildTh('AMOUNT', align: pw.TextAlign.right),
+                    if (showTaxBreakdownCols) ...[
+                      _buildTh('GST AMT', align: pw.TextAlign.right),
+                      _buildTh('WITH TAX', align: pw.TextAlign.right),
+                    ],
+                  ],
+                ),
+              ];
+
+              for (final sec in sectionNames) {
+                final secItems = grouped[sec]!;
+                final hasSection = sec.isNotEmpty;
+                if (hasSection) {
+                  // Full-width section header row inside table
+                  rows.add(
+                    pw.TableRow(
+                      decoration: pw.BoxDecoration(color: PdfColor.fromHex('#E2E8F0')),
+                      children: [
+                        pw.Container(),
+                        pw.Container(
+                          padding: const pw.EdgeInsets.symmetric(vertical: 4, horizontal: 5),
+                          child: pw.Text(
+                            sec.toUpperCase(),
+                            style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold, color: PdfColor.fromHex('#0F172A')),
+                          ),
+                        ),
+                        for (int k = 2; k < machCols.length; k++) pw.SizedBox.shrink(),
+                      ],
+                    ),
+                  );
+                }
+
+                double secBasic = 0;
+                double secGst = 0;
+                for (final it in secItems) {
+                  machSn++;
+                  final qtyStr = '${it.quantity == it.quantity.roundToDouble() ? it.quantity.toInt() : it.quantity} ${it.unit}';
+                  final basicAmt = it.netAmount > 0 || it.price <= 0 ? it.netAmount : (it.quantity * it.price);
+                  final isInc = it.isGstInclusive;
+                  final isComp = (it.gstText ?? '').toLowerCase().contains('compulsory');
+                  final isAdded = !isInc && it.isGstAdded && it.gstRate > 0 && quotation.gstMode != 'WITHOUT_GST';
+                  final itemGst = isAdded ? ((it.gstAmount > 0) ? it.gstAmount : (basicAmt * it.gstRate) / 100.0) : 0.0;
+                  secBasic += basicAmt;
+                  secGst += itemGst;
+
+                  final gstRateText = it.gstRate == 0 && !isInc
+                      ? '0%'
+                      : (isInc
+                          ? '${it.gstRate.toInt()}% Incl.'
+                          : (isComp ? '${it.gstRate.toInt()}% COMP.' : '${it.gstRate.toInt()}% Extra'));
+                  final img = (it.imageUrl != null) ? itemImages[it.imageUrl!] : null;
+
+                  rows.add(
+                    pw.TableRow(
+                      children: [
+                        pw.Container(
+                          padding: const pw.EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+                          alignment: pw.Alignment.center,
+                          child: pw.Text('$machSn', style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold)),
+                        ),
+                        pw.Container(
+                          padding: const pw.EdgeInsets.fromLTRB(5, 4, 4, 4),
+                          alignment: pw.Alignment.centerLeft,
+                          child: pw.Column(
+                            crossAxisAlignment: pw.CrossAxisAlignment.start,
+                            children: [
+                              pw.Text(_cleanItemName(it.name).toUpperCase(), style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold)),
+                              if (it.installationCharge > 0)
+                                pw.Text('* Fitting: $currSymbol${formatAmount(it.installationCharge)}', style: pw.TextStyle(fontSize: 6.5, color: PdfColor.fromHex('#0369A1'))),
+                            ],
+                          ),
+                        ),
+                        if (isPhotoMode)
+                          pw.Container(
+                            padding: const pw.EdgeInsets.all(2),
+                            alignment: pw.Alignment.center,
+                            child: img != null
+                                ? pw.Container(width: 36, height: 36, child: pw.Image(img, fit: pw.BoxFit.contain))
+                                : pw.Text(dashChar, style: const pw.TextStyle(fontSize: 7, color: PdfColors.grey500)),
+                          ),
+                        pw.Container(
+                          padding: const pw.EdgeInsets.fromLTRB(5, 4, 4, 4),
+                          alignment: pw.Alignment.centerLeft,
+                          child: pw.Column(
+                            crossAxisAlignment: pw.CrossAxisAlignment.start,
+                            children: [
+                              pw.Text(
+                                (it.specification != null && it.specification!.trim().isNotEmpty) ? it.specification!.trim() : dashChar,
+                                style: const pw.TextStyle(fontSize: 7.5, color: PdfColors.black),
+                              ),
+                              if (it.size != null && it.size!.trim().isNotEmpty)
+                                pw.Text('Size: ${it.size!.trim()}', style: pw.TextStyle(fontSize: 7, fontWeight: pw.FontWeight.bold, color: PdfColors.grey700)),
+                            ],
+                          ),
+                        ),
+                        if (showGstRateCol)
+                          pw.Container(
+                            padding: const pw.EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+                            alignment: pw.Alignment.center,
+                            child: pw.Text(gstRateText, style: pw.TextStyle(fontSize: 7.5, fontWeight: pw.FontWeight.bold, color: PdfColors.grey800)),
+                          ),
+                        pw.Container(
+                          padding: const pw.EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+                          alignment: pw.Alignment.center,
+                          child: pw.Text(qtyStr, style: pw.TextStyle(fontSize: 7.5, fontWeight: pw.FontWeight.bold)),
+                        ),
+                        pw.Container(
+                          padding: const pw.EdgeInsets.symmetric(vertical: 4, horizontal: 3),
+                          alignment: pw.Alignment.centerRight,
+                          child: pw.Text('$currSymbol${formatInteger(it.price)}', style: pw.TextStyle(fontSize: 7.5, fontWeight: pw.FontWeight.bold)),
+                        ),
+                        pw.Container(
+                          padding: const pw.EdgeInsets.symmetric(vertical: 4, horizontal: 4),
+                          alignment: pw.Alignment.centerRight,
+                          child: pw.Text('$currSymbol${formatInteger(basicAmt)}', style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold)),
+                        ),
+                        if (showTaxBreakdownCols) ...[
+                          pw.Container(
+                            padding: const pw.EdgeInsets.symmetric(vertical: 4, horizontal: 4),
+                            alignment: (isAdded || isInc) ? pw.Alignment.centerRight : pw.Alignment.center,
+                            child: pw.Text(
+                              isInc
+                                  ? 'Incl.'
+                                  : (itemGst > 0
+                                      ? '$currSymbol${formatInteger(itemGst)}'
+                                      : (it.gstRate > 0 ? 'Extra' : dashChar)),
+                              style: pw.TextStyle(
+                                fontSize: (isAdded || isInc) ? 8 : 7.5,
+                                fontWeight: pw.FontWeight.bold,
+                                color: itemGst > 0 ? PdfColor.fromHex('#047857') : PdfColors.grey600,
+                              ),
+                            ),
+                          ),
+                          pw.Container(
+                            padding: const pw.EdgeInsets.symmetric(vertical: 4, horizontal: 4),
+                            alignment: (isAdded || isInc) ? pw.Alignment.centerRight : pw.Alignment.center,
+                            child: pw.Text(
+                              (isAdded || isInc) ? '$currSymbol${formatInteger(basicAmt + itemGst)}' : dashChar,
+                              style: pw.TextStyle(
+                                fontSize: 8,
+                                fontWeight: (isAdded || isInc) ? pw.FontWeight.bold : pw.FontWeight.normal,
+                                color: (isAdded || isInc) ? PdfColors.black : PdfColors.grey600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  );
+                }
+
+                if (hasSection) {
+                  // Named section subtotal row aligned under AMOUNT / GST AMT / WITH TAX
+                  rows.add(
+                    pw.TableRow(
+                      decoration: pw.BoxDecoration(color: PdfColor.fromHex('#F8FAFC')),
+                      children: [
+                        for (int k = 0; k < machCols.length - (showTaxBreakdownCols ? 4 : 2); k++) pw.SizedBox.shrink(),
+                        pw.Container(
+                          padding: const pw.EdgeInsets.symmetric(vertical: 4, horizontal: 4),
+                          alignment: pw.Alignment.centerRight,
+                          child: pw.Text('SUBTOTAL:', style: pw.TextStyle(fontSize: 7.5, fontWeight: pw.FontWeight.bold)),
+                        ),
+                        pw.Container(
+                          padding: const pw.EdgeInsets.symmetric(vertical: 4, horizontal: 4),
+                          alignment: pw.Alignment.centerRight,
+                          child: pw.Text('$currSymbol${formatInteger(secBasic)}', style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold)),
+                        ),
+                        if (showTaxBreakdownCols) ...[
+                          pw.Container(
+                            padding: const pw.EdgeInsets.symmetric(vertical: 4, horizontal: 4),
+                            alignment: secGst > 0 ? pw.Alignment.centerRight : pw.Alignment.center,
+                            child: pw.Text(
+                              secGst > 0 ? '+$currSymbol${formatInteger(secGst)}' : dashChar,
+                              style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold, color: secGst > 0 ? PdfColor.fromHex('#047857') : PdfColors.grey600),
+                            ),
+                          ),
+                          pw.Container(
+                            padding: const pw.EdgeInsets.symmetric(vertical: 4, horizontal: 4),
+                            alignment: secGst > 0 ? pw.Alignment.centerRight : pw.Alignment.center,
+                            child: pw.Text(
+                              secGst > 0 ? '$currSymbol${formatInteger(secBasic + secGst)}' : dashChar,
+                              style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold, color: secGst > 0 ? PdfColors.black : PdfColors.grey600),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  );
+                }
+              }
+
+              return [
+                pw.Table(
+                  border: const pw.TableBorder(
+                    left: pw.BorderSide(color: PdfColors.black, width: 2),
+                    right: pw.BorderSide(color: PdfColors.black, width: 2),
+                    bottom: pw.BorderSide(color: PdfColors.black, width: 1.5),
+                    horizontalInside: pw.BorderSide(color: PdfColors.black, width: 1),
+                    verticalInside: pw.BorderSide(color: PdfColors.black, width: 1),
+                  ),
+                  columnWidths: machCols,
+                  children: rows,
+                ),
+              ];
+            })() else pw.Table(
               border: const pw.TableBorder(
                 left: pw.BorderSide(color: PdfColors.black, width: 2),
                 right: pw.BorderSide(color: PdfColors.black, width: 2),
@@ -625,7 +874,7 @@ class PdfInvoiceService {
                     child: pw.Column(
                       crossAxisAlignment: pw.CrossAxisAlignment.stretch,
                       children: [
-                  if (hasGst)
+                  if (quotation.totalGst > 0)
                     pw.Container(
                       decoration: const pw.BoxDecoration(
                         border: pw.Border(
@@ -688,7 +937,7 @@ class PdfInvoiceService {
                           crossAxisAlignment: pw.CrossAxisAlignment.start,
                           children: [
                             pw.Text(
-                              hasGst ? 'TOTAL PAYABLE (INCL. GST & ALL CHARGES)' : 'TOTAL PAYABLE (ALL CHARGES)',
+                              quotation.totalGst > 0 ? 'TOTAL PAYABLE (INCL. GST & ALL CHARGES)' : 'TOTAL PAYABLE (ALL CHARGES)',
                               style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold, letterSpacing: 0.3),
                             ),
                             pw.Text(

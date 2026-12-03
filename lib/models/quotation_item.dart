@@ -101,6 +101,12 @@ class QuotationItem {
         ) ??
         18.0;
 
+    final parsedIsAdded = json['isGstAdded'] != null
+        ? json['isGstAdded'] == true
+        : (descMeta['isGstAdded'] != null
+            ? descMeta['isGstAdded'] == true
+            : (!parsedIsInclusive && parsedGstAmount > 0));
+
     final item = QuotationItem(
       id: json['id']?.toString(),
       productId: json['productId'] != null ? int.tryParse(json['productId'].toString()) : null,
@@ -116,7 +122,7 @@ class QuotationItem {
       price: double.tryParse(json['price']?.toString() ?? '0') ?? 0.0,
       gstRate: parsedGstRate,
       gstText: json['gstText']?.toString() ?? descMeta['gstText']?.toString(),
-      isGstAdded: json['isGstAdded'] == true || (!parsedIsInclusive && parsedGstAmount > 0),
+      isGstAdded: parsedIsAdded,
       isGstInclusive: parsedIsInclusive,
       gstInclusiveText: json['gstInclusiveText']?.toString() ?? descMeta['gstInclusiveText']?.toString(),
       netAmount: double.tryParse(json['netAmount']?.toString() ?? '0') ?? 0.0,

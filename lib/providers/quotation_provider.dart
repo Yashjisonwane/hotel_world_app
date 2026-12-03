@@ -226,9 +226,9 @@ class QuotationProvider extends ChangeNotifier {
               'finalAmount': localQ.finalAmount,
               'status': localQ.status,
               'gstMode': localQ.gstMode,
-              'hasGst': localQ.gstMode == 'WITH_GST',
-              'gstEnabled': localQ.gstMode == 'WITH_GST',
-              'showGstColumns': localQ.gstMode == 'WITH_GST',
+              'hasGst': localQ.gstMode != 'WITHOUT_GST',
+              'gstEnabled': localQ.gstMode != 'WITHOUT_GST',
+              'showGstColumns': localQ.gstMode != 'WITHOUT_GST',
               'items': localQ.items.map((it) => it.toJson()).toList(),
               if (localQ.terms.isNotEmpty) 'terms': localQ.terms.map((t) => t.toJson()).toList(),
               if (localQ.bankAccountId != null) 'bankAccountId': localQ.bankAccountId,
@@ -373,8 +373,16 @@ class QuotationProvider extends ChangeNotifier {
     _bankAccountId = q.bankAccountId ?? BankAccount.detectSelectedBankId(_terms, BankAccount.defaultAccounts());
 
     // Correctly resolve gstMode FIRST before mapping/recalculating items!
-    final hasQuoteGst = q.gstMode == 'WITH_GST' || (q.gstMode != 'WITHOUT_GST' && (q.totalGst > 0 || (q.items.any((it) => it.isGstAdded && (it.gstAmount > 0 || it.gstRate > 0)))));
-    _gstMode = hasQuoteGst ? 'WITH_GST' : 'WITHOUT_GST';
+    final isMach = q.quotationType == 'MACHINERY';
+    final hasAddedItem = q.items.any((it) => it.isGstAdded && (it.gstAmount > 0 || it.gstRate > 0));
+    final hasQuoteGst = q.gstMode == 'WITH_GST' || q.totalGst > 0 || hasAddedItem;
+    if (hasQuoteGst) {
+      _gstMode = 'WITH_GST';
+    } else if (q.gstMode == 'DISPLAY_ONLY' || (isMach && q.gstMode != 'WITHOUT_GST' && q.items.any((it) => it.gstRate > 0))) {
+      _gstMode = 'DISPLAY_ONLY';
+    } else {
+      _gstMode = 'WITHOUT_GST';
+    }
 
     _items = q.items.map((it) {
       final copy = it.copyWith();
@@ -383,7 +391,7 @@ class QuotationProvider extends ChangeNotifier {
         if (!copy.isGstInclusive) copy.gstRate = 0.0;
         copy.gstAmount = 0.0;
       }
-      copy.recalculate(overrideGstAdded: _gstMode == 'WITH_GST' ? copy.isGstAdded : false);
+      copy.recalculate(overrideGstAdded: _gstMode == 'WITHOUT_GST' ? false : copy.isGstAdded);
       return copy;
     }).toList();
 
@@ -417,6 +425,10 @@ class QuotationProvider extends ChangeNotifier {
 
   void toggleQuotationType() {
     _quotationType = _quotationType == 'MACHINERY' ? 'STANDARD' : 'MACHINERY';
+    if (_quotationType != 'MACHINERY' && _gstMode == 'DISPLAY_ONLY') {
+      setGstMode('WITH_GST');
+      return;
+    }
     notifyListeners();
   }
 
@@ -481,16 +493,23 @@ class QuotationProvider extends ChangeNotifier {
   void setGstMode(String mode) {
     _gstMode = mode;
     final shouldAdd = mode == 'WITH_GST';
+    final isDisplayOnly = mode == 'DISPLAY_ONLY';
     for (var it in _items) {
-      if (!shouldAdd) {
+      if (isDisplayOnly) {
+        it.isGstAdded = false;
+        if (it.gstRate == 0 && !it.isGstInclusive) it.gstRate = 18.0;
+        it.gstAmount = 0.0;
+        it.recalculate(overrideGstAdded: false);
+      } else if (!shouldAdd) {
         it.isGstAdded = false;
         if (!it.isGstInclusive) it.gstRate = 0.0;
         it.gstAmount = 0.0;
+        it.recalculate(overrideGstAdded: false);
       } else {
         if (it.gstRate == 0) it.gstRate = 18.0;
-        it.isGstAdded = true;
+        it.isGstAdded = !it.isGstInclusive;
+        it.recalculate(overrideGstAdded: !it.isGstInclusive);
       }
-      it.recalculate(overrideGstAdded: shouldAdd);
     }
     notifyListeners();
   }
@@ -553,7 +572,7 @@ class QuotationProvider extends ChangeNotifier {
       quantity: 1.0,
       unit: 'Pcs',
       price: 0.0,
-      gstRate: _gstMode == 'WITH_GST' ? 18.0 : 0.0,
+      gstRate: _gstMode != 'WITHOUT_GST' ? 18.0 : 0.0,
       isGstAdded: _gstMode == 'WITH_GST',
       section: section,
     );
@@ -772,8 +791,16 @@ class QuotationProvider extends ChangeNotifier {
     _rateGivenBy = original.rateGivenBy ?? '';
     _rateGivenByPhone = original.rateGivenByPhone ?? '';
 
-    final hasQuoteGst = original.gstMode == 'WITH_GST' || (original.gstMode != 'WITHOUT_GST' && (original.totalGst > 0 || (original.items.any((it) => it.isGstAdded && (it.gstAmount > 0 || it.gstRate > 0)))));
-    _gstMode = hasQuoteGst ? 'WITH_GST' : 'WITHOUT_GST';
+    final isMachDup = original.quotationType == 'MACHINERY';
+    final hasAddedDup = original.items.any((it) => it.isGstAdded && (it.gstAmount > 0 || it.gstRate > 0));
+    final hasQuoteGst = original.gstMode == 'WITH_GST' || original.totalGst > 0 || hasAddedDup;
+    if (hasQuoteGst) {
+      _gstMode = 'WITH_GST';
+    } else if (original.gstMode == 'DISPLAY_ONLY' || (isMachDup && original.gstMode != 'WITHOUT_GST' && original.items.any((it) => it.gstRate > 0))) {
+      _gstMode = 'DISPLAY_ONLY';
+    } else {
+      _gstMode = 'WITHOUT_GST';
+    }
 
     _deliveryCharges = original.deliveryCharges;
     _packingCharges = original.packingCharges;
@@ -792,7 +819,7 @@ class QuotationProvider extends ChangeNotifier {
         if (!copy.isGstInclusive) copy.gstRate = 0.0;
         copy.gstAmount = 0.0;
       }
-      copy.recalculate(overrideGstAdded: _gstMode == 'WITH_GST' ? copy.isGstAdded : false);
+      copy.recalculate(overrideGstAdded: _gstMode == 'WITHOUT_GST' ? false : copy.isGstAdded);
       return copy;
     }).toList();
 
@@ -841,15 +868,56 @@ class QuotationProvider extends ChangeNotifier {
         'finalAmount': finalAmount,
         'status': 'ACTIVE',
         'gstMode': _gstMode,
-        'hasGst': _gstMode == 'WITH_GST',
-        'gstEnabled': _gstMode == 'WITH_GST',
-        'showGstColumns': _gstMode == 'WITH_GST',
+        'hasGst': _gstMode != 'WITHOUT_GST',
+        'gstEnabled': _gstMode != 'WITHOUT_GST',
+        'showGstColumns': _gstMode != 'WITHOUT_GST',
         'items': _items.map((it) => it.toJson()).toList(),
         if (_terms.isNotEmpty) 'terms': _terms.map((t) => t.toJson()).toList(),
         'bankAccountId': _bankAccountId,
       };
 
-      final saved = await _apiService.saveQuotation(payload);
+      final savedFromServer = await _apiService.saveQuotation(payload);
+      // Guard against server returning downgraded WITHOUT_GST or losing per-item isGstAdded
+      final saved = (_gstMode != 'WITHOUT_GST' && savedFromServer.gstMode == 'WITHOUT_GST')
+          ? Quotation(
+              id: savedFromServer.id,
+              quotationNumber: savedFromServer.quotationNumber,
+              date: savedFromServer.date,
+              customerId: savedFromServer.customerId,
+              customerName: savedFromServer.customerName,
+              customerPhone: savedFromServer.customerPhone,
+              customerEmail: savedFromServer.customerEmail,
+              customerAddress: savedFromServer.customerAddress,
+              customerGstin: savedFromServer.customerGstin,
+              presentationMode: savedFromServer.presentationMode,
+              quotationType: savedFromServer.quotationType,
+              totalNet: localQuote.totalNet,
+              totalGst: localQuote.totalGst,
+              installationCharges: localQuote.installationCharges,
+              deliveryCharges: localQuote.deliveryCharges,
+              packingCharges: localQuote.packingCharges,
+              previousCharges: localQuote.previousCharges,
+              packingChargeLabel: localQuote.packingChargeLabel,
+              deliveryChargeLabel: localQuote.deliveryChargeLabel,
+              previousChargeLabel: localQuote.previousChargeLabel,
+              overallDiscount: localQuote.overallDiscount,
+              finalAmount: localQuote.finalAmount,
+              preparedBy: savedFromServer.preparedBy,
+              preparedByPhone: savedFromServer.preparedByPhone,
+              rateGivenBy: savedFromServer.rateGivenBy,
+              rateGivenByPhone: savedFromServer.rateGivenByPhone,
+              documentTitle: savedFromServer.documentTitle,
+              createdById: savedFromServer.createdById,
+              createdByEmail: savedFromServer.createdByEmail,
+              status: savedFromServer.status,
+              gstMode: _gstMode,
+              createdAt: savedFromServer.createdAt,
+              updatedAt: savedFromServer.updatedAt,
+              items: localQuote.items,
+              terms: localQuote.terms,
+              bankAccountId: localQuote.bankAccountId,
+            )
+          : savedFromServer;
       _editingQuotationId = saved.id;
       _quotationNumber = saved.quotationNumber;
       final idx = _quotations.indexWhere((q) => q.id == saved.id || q.quotationNumber == saved.quotationNumber);

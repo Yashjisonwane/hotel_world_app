@@ -23,6 +23,13 @@ class BankAccount {
     this.upiId = '',
   });
 
+  static bool isHubBank(BankAccount b) {
+    final combined = '${b.accountHolder} ${b.label}'.toLowerCase();
+    return b.id == 'bank-hotel-hub' ||
+        RegExp(r'hotel\s*hub', caseSensitive: false).hasMatch(combined) ||
+        b.accountNumber.trim() == '657205500626';
+  }
+
   static List<BankAccount> defaultAccounts() => [
         BankAccount(
           id: 'bank-hotel-world',
@@ -34,17 +41,6 @@ class BankAccount {
           branch: 'Rajmohalla (Indore)',
           accountType: 'Current',
           upiId: '',
-        ),
-        BankAccount(
-          id: 'bank-hotel-hub',
-          label: 'Hotel Hub Indore (ICICI)',
-          bankName: 'ICICI Bank',
-          accountHolder: 'HOTEL HUB INDORE',
-          accountNumber: '657205500626',
-          ifscCode: 'ICIC0006572',
-          branch: 'Rajmohalla (Indore)',
-          accountType: 'Current',
-          upiId: 'eazypay.11JPJNBA80AY461@icici',
         ),
       ];
 
@@ -244,7 +240,8 @@ class CompanySettings {
     if (json['bankAccounts'] != null && json['bankAccounts'] is List) {
       for (var b in (json['bankAccounts'] as List)) {
         if (b is Map) {
-          banks.add(BankAccount.fromJson(Map<String, dynamic>.from(b)));
+          final parsedBank = BankAccount.fromJson(Map<String, dynamic>.from(b));
+          if (!BankAccount.isHubBank(parsedBank)) banks.add(parsedBank);
         }
       }
     } else if (json['termsAndConditions'] != null) {
@@ -253,7 +250,8 @@ class CompanySettings {
         if (parsed is Map && parsed['bankAccounts'] is List) {
           for (var b in (parsed['bankAccounts'] as List)) {
             if (b is Map) {
-              banks.add(BankAccount.fromJson(Map<String, dynamic>.from(b)));
+              final parsedBank = BankAccount.fromJson(Map<String, dynamic>.from(b));
+              if (!BankAccount.isHubBank(parsedBank)) banks.add(parsedBank);
             }
           }
         }

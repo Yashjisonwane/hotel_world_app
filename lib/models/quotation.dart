@@ -32,14 +32,22 @@ class Quotation {
   final String? createdById;
   final String? createdByEmail;
   final String status; // 'DRAFT', 'ACTIVE', 'ISSUED', 'ACCEPTED', 'REJECTED'
-  final String gstMode; // 'WITH_GST', 'WITHOUT_GST'
+  final String gstMode; // 'WITH_GST', 'DISPLAY_ONLY', 'WITHOUT_GST'
   final DateTime? createdAt;
   final DateTime? updatedAt;
   final List<QuotationItem> items;
   final List<StandardTerm> terms;
   final String? bankAccountId;
 
-  bool get hasGst => gstMode != 'WITHOUT_GST' && (totalGst > 0 || items.any((it) => it.isGstAdded && (it.gstAmount > 0 || it.gstRate > 0)));
+  bool get hasGst =>
+      gstMode == 'WITH_GST' ||
+      gstMode == 'DISPLAY_ONLY' ||
+      (gstMode != 'WITHOUT_GST' &&
+          (totalGst > 0 || items.any((it) => it.isGstAdded && (it.gstAmount > 0 || it.gstRate > 0))));
+
+  bool get showTaxBreakdownCols =>
+      gstMode != 'WITHOUT_GST' &&
+      (totalGst > 0 || items.any((it) => it.isGstAdded && !it.isGstInclusive && it.gstRate > 0));
 
   Quotation({
     required this.id,
@@ -150,7 +158,27 @@ class Quotation {
       createdById: json['createdById']?.toString(),
       createdByEmail: json['createdByEmail']?.toString(),
       status: json['status']?.toString() ?? 'ACTIVE',
-      gstMode: json['gstMode']?.toString() ?? (((double.tryParse(json['totalGst']?.toString() ?? '0') ?? 0) > 0 || (json['items'] is List && (json['items'] as List).any((it) => (double.tryParse(it['gstAmount']?.toString() ?? '0') ?? 0) > 0))) ? 'WITH_GST' : 'WITHOUT_GST'),
+      gstMode: () {
+        final explicit = json['gstMode']?.toString();
+        if (explicit == 'WITH_GST' || explicit == 'DISPLAY_ONLY' || explicit == 'WITHOUT_GST') {
+          if (explicit == 'WITHOUT_GST' && parsedItems.any((it) => it.isGstAdded && it.gstRate > 0)) {
+            return 'WITH_GST';
+          }
+          if (explicit == 'WITHOUT_GST' &&
+              (json['quotationType']?.toString() == 'MACHINERY' || parsedItems.any((it) => (it.gstText ?? '').isNotEmpty)) &&
+              parsedItems.any((it) => (it.gstText ?? '').isNotEmpty && it.gstRate > 0)) {
+            return 'DISPLAY_ONLY';
+          }
+          return explicit!;
+        }
+        final hasAmt = (double.tryParse(json['totalGst']?.toString() ?? '0') ?? 0) > 0 ||
+            parsedItems.any((it) => it.gstAmount > 0 || it.isGstAdded);
+        if (hasAmt) return 'WITH_GST';
+        if (parsedItems.any((it) => (it.gstText ?? '').isNotEmpty && it.gstRate > 0)) {
+          return 'DISPLAY_ONLY';
+        }
+        return 'WITHOUT_GST';
+      }(),
       createdAt: json['createdAt'] != null ? DateTime.tryParse(json['createdAt'].toString()) : null,
       updatedAt: json['updatedAt'] != null ? DateTime.tryParse(json['updatedAt'].toString()) : null,
       items: parsedItems,

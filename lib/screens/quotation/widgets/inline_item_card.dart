@@ -1951,59 +1951,114 @@ class _InlineItemCardState extends State<InlineItemCard> {
                   ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
-                      // Optional GST rate selector if not without GST
+                      // Optional GST rate selector + Bill me Add / Sirf Dikhana Pill Switch
                       if (!isWithoutGst)
-                        Row(
-                          children: [
-                            const Text('GST: ', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF475569))),
-                            DropdownButtonHideUnderline(
-                              child: DropdownButton<double>(
-                                value: [0.0, 5.0, 12.0, 18.0, 28.0].contains(_gstRate) ? _gstRate : 18.0,
-                                style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
-                                items: [0.0, 5.0, 12.0, 18.0, 28.0]
-                                    .map((r) => DropdownMenuItem(value: r, child: Text(r == 0 ? (widget.item.isGstInclusive ? '0% inc.' : '0%') : '${r.toInt()}%')))
-                                    .toList(),
-                                onChanged: (val) {
-                                  if (val != null) {
-                                    setState(() {
-                                      _gstRate = val;
-                                      if (val == 0.0) {
-                                        _isGstAdded = false;
-                                      }
-                                    });
-                                    _notifyChange();
-                                  }
-                                },
+                        Expanded(
+                          child: Wrap(
+                            spacing: 6,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Text('GST: ', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF475569))),
+                                  DropdownButtonHideUnderline(
+                                    child: DropdownButton<double>(
+                                      value: [0.0, 5.0, 12.0, 18.0, 28.0].contains(_gstRate) ? _gstRate : 18.0,
+                                      isDense: true,
+                                      style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+                                      items: [0.0, 5.0, 12.0, 18.0, 28.0]
+                                          .map((r) => DropdownMenuItem(value: r, child: Text(r == 0 ? (widget.item.isGstInclusive ? '0% inc.' : '0%') : '${r.toInt()}%')))
+                                          .toList(),
+                                      onChanged: (val) {
+                                        if (val != null) {
+                                          setState(() {
+                                            _gstRate = val;
+                                            if (val == 0.0) {
+                                              _isGstAdded = false;
+                                            }
+                                          });
+                                          _notifyChange();
+                                        }
+                                      },
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ),
-                            const SizedBox(width: 4),
-                            InkWell(
-                              onTap: () {
-                                setState(() => _isGstAdded = !_isGstAdded);
-                                _notifyChange();
-                              },
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: _isGstAdded ? const Color(0xFFDCFCE7) : const Color(0xFFEFF6FF),
-                                  borderRadius: BorderRadius.circular(4),
-                                  border: Border.all(color: _isGstAdded ? const Color(0xFF86EFAC) : const Color(0xFFBFDBFE)),
-                                ),
-                                child: Text(
-                                  _isGstAdded ? '✓ Added' : '👁️ Show',
-                                  style: TextStyle(
-                                    fontSize: 9.5,
-                                    fontWeight: FontWeight.bold,
-                                    color: _isGstAdded ? const Color(0xFF15803D) : const Color(0xFF1D4ED8),
+                              if (!widget.item.isGstInclusive)
+                                Container(
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    borderRadius: BorderRadius.circular(6),
+                                    border: Border.all(color: const Color(0xFFCBD5E1), width: 1.2),
+                                  ),
+                                  clipBehavior: Clip.antiAlias,
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      InkWell(
+                                        onTap: () {
+                                          if (_gstRate == 0.0) {
+                                            ScaffoldMessenger.of(context).showSnackBar(
+                                              const SnackBar(
+                                                content: Text('Pehle 5%, 12%, 18% ya 28% GST rate chunein!'),
+                                                duration: Duration(seconds: 2),
+                                              ),
+                                            );
+                                            return;
+                                          }
+                                          if (!_isGstAdded) {
+                                            setState(() => _isGstAdded = true);
+                                            _notifyChange();
+                                          }
+                                        },
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                                          color: _isGstAdded ? const Color(0xFF16A34A) : Colors.white,
+                                          child: Text(
+                                            '${_isGstAdded ? '✓ ' : ''}Bill me Add',
+                                            style: TextStyle(
+                                              fontSize: 9.5,
+                                              fontWeight: FontWeight.w800,
+                                              color: _isGstAdded ? Colors.white : const Color(0xFF64748B),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      Container(width: 1, height: 18, color: const Color(0xFFE2E8F0)),
+                                      InkWell(
+                                        onTap: () {
+                                          if (_isGstAdded) {
+                                            setState(() => _isGstAdded = false);
+                                            _notifyChange();
+                                          }
+                                        },
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                                          color: !_isGstAdded ? const Color(0xFFD97706) : Colors.white,
+                                          child: Text(
+                                            '${!_isGstAdded ? '✓ ' : ''}Sirf Dikhana',
+                                            style: TextStyle(
+                                              fontSize: 9.5,
+                                              fontWeight: FontWeight.w800,
+                                              color: !_isGstAdded ? Colors.white : const Color(0xFF64748B),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
-                              ),
-                            ),
-                          ],
+                            ],
+                          ),
                         )
                       else
                         const SizedBox.shrink(),
+
+                      const SizedBox(width: 8),
 
                       // Row Total Value
                       Column(

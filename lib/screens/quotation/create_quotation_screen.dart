@@ -574,24 +574,38 @@ class _CreateQuotationScreenState extends State<CreateQuotationScreen> {
                   ),
                   const SizedBox(width: 6),
 
-                  // 2. GST Mode Toggle
+                  // 2. GST Mode Toggle (3-way in Machinery: Bill Add -> Sirf Dikhana -> OFF)
                   Expanded(
                     child: InkWell(
                       onTap: () {
-                        if (qp.gstMode == 'WITH_GST') {
-                          qp.setGstMode('WITHOUT_GST');
+                        if (isMachinery) {
+                          if (qp.gstMode == 'WITH_GST') {
+                            qp.setGstMode('DISPLAY_ONLY');
+                          } else if (qp.gstMode == 'DISPLAY_ONLY') {
+                            qp.setGstMode('WITHOUT_GST');
+                          } else {
+                            qp.setGstMode('WITH_GST');
+                          }
                         } else {
-                          qp.setGstMode('WITH_GST');
+                          if (qp.gstMode == 'WITH_GST') {
+                            qp.setGstMode('WITHOUT_GST');
+                          } else {
+                            qp.setGstMode('WITH_GST');
+                          }
                         }
                       },
                       borderRadius: BorderRadius.circular(8),
                       child: Container(
                         padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 4),
                         decoration: BoxDecoration(
-                          color: qp.gstMode == 'WITH_GST' ? const Color(0xFFECFDF5) : const Color(0xFFFEF3C7),
+                          color: qp.gstMode == 'WITH_GST'
+                              ? const Color(0xFFECFDF5)
+                              : (qp.gstMode == 'DISPLAY_ONLY' ? const Color(0xFFEFF6FF) : const Color(0xFFFEF3C7)),
                           borderRadius: BorderRadius.circular(8),
                           border: Border.all(
-                            color: qp.gstMode == 'WITH_GST' ? const Color(0xFF10B981) : const Color(0xFFF59E0B),
+                            color: qp.gstMode == 'WITH_GST'
+                                ? const Color(0xFF10B981)
+                                : (qp.gstMode == 'DISPLAY_ONLY' ? const Color(0xFF3B82F6) : const Color(0xFFF59E0B)),
                             width: 1.5,
                           ),
                         ),
@@ -599,20 +613,28 @@ class _CreateQuotationScreenState extends State<CreateQuotationScreen> {
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             Icon(
-                              qp.gstMode == 'WITH_GST' ? Icons.check_circle : Icons.block,
+                              qp.gstMode == 'WITH_GST'
+                                  ? Icons.check_circle
+                                  : (qp.gstMode == 'DISPLAY_ONLY' ? Icons.visibility : Icons.block),
                               size: 14,
-                              color: qp.gstMode == 'WITH_GST' ? const Color(0xFF047857) : const Color(0xFFB45309),
+                              color: qp.gstMode == 'WITH_GST'
+                                  ? const Color(0xFF047857)
+                                  : (qp.gstMode == 'DISPLAY_ONLY' ? const Color(0xFF1D4ED8) : const Color(0xFFB45309)),
                             ),
                             const SizedBox(width: 4),
                             Flexible(
                               child: Text(
-                                qp.gstMode == 'WITH_GST' ? 'GST: ON' : 'GST: OFF',
+                                qp.gstMode == 'WITH_GST'
+                                    ? (isMachinery ? 'GST: Bill Add' : 'GST: ON')
+                                    : (qp.gstMode == 'DISPLAY_ONLY' ? 'GST: Sirf Dikhana' : 'GST: OFF'),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                  fontSize: 11,
+                                  fontSize: 10.5,
                                   fontWeight: FontWeight.w900,
-                                  color: qp.gstMode == 'WITH_GST' ? const Color(0xFF047857) : const Color(0xFFB45309),
+                                  color: qp.gstMode == 'WITH_GST'
+                                      ? const Color(0xFF047857)
+                                      : (qp.gstMode == 'DISPLAY_ONLY' ? const Color(0xFF1D4ED8) : const Color(0xFFB45309)),
                                 ),
                               ),
                             ),
@@ -1131,7 +1153,7 @@ class _CreateQuotationScreenState extends State<CreateQuotationScreen> {
                     quantity: 1.0,
                     unit: 'Pcs',
                     price: 0.0,
-                    gstRate: qp.gstMode == 'WITH_GST' ? 18.0 : 0.0,
+                    gstRate: qp.gstMode != 'WITHOUT_GST' ? 18.0 : 0.0,
                     isGstAdded: qp.gstMode == 'WITH_GST',
                     section: null,
                     specification: null,
@@ -1177,7 +1199,7 @@ class _CreateQuotationScreenState extends State<CreateQuotationScreen> {
                     quantity: 1.0,
                     unit: 'Pcs',
                     price: 0.0,
-                    gstRate: qp.gstMode == 'WITH_GST' ? 18.0 : 0.0,
+                    gstRate: qp.gstMode != 'WITHOUT_GST' ? 18.0 : 0.0,
                     isGstAdded: qp.gstMode == 'WITH_GST',
                     section: lastSec,
                   );
@@ -1243,7 +1265,7 @@ class _CreateQuotationScreenState extends State<CreateQuotationScreen> {
                   quantity: 1.0,
                   unit: 'Pcs',
                   price: 0.0,
-                  gstRate: qp.gstMode == 'WITH_GST' ? 18.0 : 0.0,
+                  gstRate: qp.gstMode != 'WITHOUT_GST' ? 18.0 : 0.0,
                   isGstAdded: qp.gstMode == 'WITH_GST',
                 );
                 newItem.recalculate();
@@ -1542,13 +1564,22 @@ class _CreateQuotationScreenState extends State<CreateQuotationScreen> {
                       Text('₹ ${qp.totalNetAmt.toStringAsFixed(2)}', style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.bold)),
                     ],
                   ),
-                  if (qp.gstMode != 'WITHOUT_GST') ...[
+                  if (qp.totalGstAmt > 0) ...[
                     const SizedBox(height: 4),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         const Text('Total GST:', style: TextStyle(color: Color(0xFF86EFAC), fontSize: 12.5)),
                         Text('+ ₹ ${qp.totalGstAmt.toStringAsFixed(2)}', style: const TextStyle(color: Color(0xFF86EFAC), fontSize: 13, fontWeight: FontWeight.bold)),
+                      ],
+                    ),
+                  ] else if (qp.gstMode == 'DISPLAY_ONLY') ...[
+                    const SizedBox(height: 4),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: const [
+                        Text('GST Status:', style: TextStyle(color: Color(0xFF60A5FA), fontSize: 12)),
+                        Text('Sirf Dikhana (₹0 Added in Total)', style: TextStyle(color: Color(0xFF60A5FA), fontSize: 12, fontWeight: FontWeight.bold)),
                       ],
                     ),
                   ],
@@ -1565,20 +1596,34 @@ class _CreateQuotationScreenState extends State<CreateQuotationScreen> {
                           Row(
                             children: [
                               Text(
-                                qp.gstMode == 'WITHOUT_GST' ? '(Without GST)' : '(With GST)',
+                                qp.totalGstAmt > 0
+                                    ? '(With GST)'
+                                    : (qp.gstMode == 'DISPLAY_ONLY' ? '(Without GST in Total)' : '(Without GST)'),
                                 style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.bold,
-                                  color: qp.gstMode == 'WITHOUT_GST' ? const Color(0xFFFDE047) : const Color(0xFF86EFAC),
+                                  color: qp.totalGstAmt > 0
+                                      ? const Color(0xFF86EFAC)
+                                      : (qp.gstMode == 'DISPLAY_ONLY' ? const Color(0xFF93C5FD) : const Color(0xFFFDE047)),
                                 ),
                               ),
                               const SizedBox(width: 6),
                               InkWell(
                                 onTap: () {
-                                  if (qp.gstMode == 'WITH_GST') {
-                                    qp.setGstMode('WITHOUT_GST');
+                                  if (isMachinery) {
+                                    if (qp.gstMode == 'WITH_GST') {
+                                      qp.setGstMode('DISPLAY_ONLY');
+                                    } else if (qp.gstMode == 'DISPLAY_ONLY') {
+                                      qp.setGstMode('WITHOUT_GST');
+                                    } else {
+                                      qp.setGstMode('WITH_GST');
+                                    }
                                   } else {
-                                    qp.setGstMode('WITH_GST');
+                                    if (qp.gstMode == 'WITH_GST') {
+                                      qp.setGstMode('WITHOUT_GST');
+                                    } else {
+                                      qp.setGstMode('WITH_GST');
+                                    }
                                   }
                                 },
                                 borderRadius: BorderRadius.circular(4),
@@ -1589,7 +1634,11 @@ class _CreateQuotationScreenState extends State<CreateQuotationScreen> {
                                     borderRadius: BorderRadius.circular(4),
                                   ),
                                   child: Text(
-                                    qp.gstMode == 'WITH_GST' ? 'Remove GST' : '+ Add GST (18%)',
+                                    isMachinery
+                                        ? (qp.gstMode == 'WITH_GST'
+                                            ? 'Switch: Sirf Dikhana'
+                                            : (qp.gstMode == 'DISPLAY_ONLY' ? 'Switch: Turn OFF' : '+ Add GST'))
+                                        : (qp.gstMode == 'WITH_GST' ? 'Remove GST' : '+ Add GST (18%)'),
                                     style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: Colors.white),
                                   ),
                                 ),
@@ -1688,7 +1737,7 @@ class _CreateQuotationScreenState extends State<CreateQuotationScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              if (isBankOn) ...[
+                              if (isBankOn && bankAccounts.length > 1) ...[
                                 Container(
                                   padding: const EdgeInsets.all(8),
                                   margin: const EdgeInsets.only(bottom: 8),
