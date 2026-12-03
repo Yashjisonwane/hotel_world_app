@@ -593,272 +593,277 @@ class PdfInvoiceService {
                   children: rows,
                 ),
               ];
-            })() else pw.Table(
-              border: const pw.TableBorder(
-                left: pw.BorderSide(color: PdfColors.black, width: 2),
-                right: pw.BorderSide(color: PdfColors.black, width: 2),
-                bottom: pw.BorderSide(color: PdfColors.black, width: 1.5),
-                horizontalInside: pw.BorderSide(color: PdfColors.black, width: 1),
-                verticalInside: pw.BorderSide(color: PdfColors.black, width: 1),
-              ),
-                    columnWidths: hasItemDiscounts
-                        ? (isPhotoMode
-                            ? {
-                                0: const pw.FixedColumnWidth(24), // S.N.
-                                1: const pw.FixedColumnWidth(42), // PHOTO
-                                2: const pw.FlexColumnWidth(3),   // PARTICULAR
-                                3: const pw.FixedColumnWidth(44), // QTY
-                                4: const pw.FixedColumnWidth(44), // MRP
-                                5: const pw.FixedColumnWidth(38), // LESS %
-                                6: const pw.FixedColumnWidth(46), // NET RATE
-                                if (hasGst) ...{
-                                  7: const pw.FixedColumnWidth(58), // NET. AMT
-                                  8: const pw.FixedColumnWidth(38), // GST%
-                                },
-                                if (hasGst) 9: const pw.FixedColumnWidth(64) else 7: const pw.FixedColumnWidth(64), // GROSS AMT.
-                              }
-                            : {
-                                0: const pw.FixedColumnWidth(26), // S.N.
-                                1: const pw.FlexColumnWidth(3.2), // PARTICULAR
-                                2: const pw.FixedColumnWidth(48), // QTY
-                                3: const pw.FixedColumnWidth(46), // MRP
-                                4: const pw.FixedColumnWidth(40), // LESS %
-                                5: const pw.FixedColumnWidth(48), // NET RATE
-                                if (hasGst) ...{
-                                  6: const pw.FixedColumnWidth(62), // NET. AMT
-                                  7: const pw.FixedColumnWidth(38), // GST%
-                                },
-                                if (hasGst) 8: const pw.FixedColumnWidth(66) else 6: const pw.FixedColumnWidth(66), // GROSS AMT.
-                              })
-                        : (isPhotoMode
-                            ? {
-                                0: const pw.FixedColumnWidth(26), // S.N.
-                                1: const pw.FixedColumnWidth(46), // PHOTO
-                                2: const pw.FlexColumnWidth(3),   // PARTICULAR
-                                3: const pw.FixedColumnWidth(48), // QTY
-                                4: const pw.FixedColumnWidth(48), // PRICE
-                                if (hasGst) ...{
-                                  5: const pw.FixedColumnWidth(66), // NET. AMT
-                                  6: const pw.FixedColumnWidth(40), // GST%
-                                },
-                                if (hasGst) 7: const pw.FixedColumnWidth(68) else 5: const pw.FixedColumnWidth(68), // GROSS AMT.
-                              }
-                            : {
-                                0: const pw.FixedColumnWidth(28), // S.N.
-                                1: const pw.FlexColumnWidth(3.5), // PARTICULAR
-                                2: const pw.FixedColumnWidth(52), // QTY
-                                3: const pw.FixedColumnWidth(52), // PRICE
-                                if (hasGst) ...{
-                                  4: const pw.FixedColumnWidth(68), // NET. AMT
-                                  5: const pw.FixedColumnWidth(42), // GST%
-                                },
-                                if (hasGst) 6: const pw.FixedColumnWidth(70) else 4: const pw.FixedColumnWidth(70), // GROSS AMT.
-                              }),
-                    children: [
-                      // Table Headers
-                      pw.TableRow(
-                        decoration: const pw.BoxDecoration(color: PdfColors.white),
+            })() else ...(() {
+              final stdColWidths = hasItemDiscounts
+                  ? (isPhotoMode
+                      ? {
+                          0: const pw.FixedColumnWidth(24), // S.N.
+                          1: const pw.FixedColumnWidth(42), // PHOTO
+                          2: const pw.FlexColumnWidth(3),   // PARTICULAR
+                          3: const pw.FixedColumnWidth(44), // QTY
+                          4: const pw.FixedColumnWidth(44), // MRP
+                          5: const pw.FixedColumnWidth(38), // LESS %
+                          6: const pw.FixedColumnWidth(46), // NET RATE
+                          if (hasGst) ...{
+                            7: const pw.FixedColumnWidth(58), // NET. AMT
+                            8: const pw.FixedColumnWidth(38), // GST%
+                          },
+                          if (hasGst) 9: const pw.FixedColumnWidth(64) else 7: const pw.FixedColumnWidth(64), // GROSS AMT.
+                        }
+                      : {
+                          0: const pw.FixedColumnWidth(26), // S.N.
+                          1: const pw.FlexColumnWidth(3.2), // PARTICULAR
+                          2: const pw.FixedColumnWidth(48), // QTY
+                          3: const pw.FixedColumnWidth(46), // MRP
+                          4: const pw.FixedColumnWidth(40), // LESS %
+                          5: const pw.FixedColumnWidth(48), // NET RATE
+                          if (hasGst) ...{
+                            6: const pw.FixedColumnWidth(62), // NET. AMT
+                            7: const pw.FixedColumnWidth(38), // GST%
+                          },
+                          if (hasGst) 8: const pw.FixedColumnWidth(66) else 6: const pw.FixedColumnWidth(66), // GROSS AMT.
+                        })
+                  : (isPhotoMode
+                      ? {
+                          0: const pw.FixedColumnWidth(26), // S.N.
+                          1: const pw.FixedColumnWidth(46), // PHOTO
+                          2: const pw.FlexColumnWidth(3),   // PARTICULAR
+                          3: const pw.FixedColumnWidth(48), // QTY
+                          4: const pw.FixedColumnWidth(48), // PRICE
+                          if (hasGst) ...{
+                            5: const pw.FixedColumnWidth(66), // NET. AMT
+                            6: const pw.FixedColumnWidth(40), // GST%
+                          },
+                          if (hasGst) 7: const pw.FixedColumnWidth(68) else 5: const pw.FixedColumnWidth(68), // GROSS AMT.
+                        }
+                      : {
+                          0: const pw.FixedColumnWidth(28), // S.N.
+                          1: const pw.FlexColumnWidth(3.5), // PARTICULAR
+                          2: const pw.FixedColumnWidth(52), // QTY
+                          3: const pw.FixedColumnWidth(52), // PRICE
+                          if (hasGst) ...{
+                            4: const pw.FixedColumnWidth(68), // NET. AMT
+                            5: const pw.FixedColumnWidth(42), // GST%
+                          },
+                          if (hasGst) 6: const pw.FixedColumnWidth(70) else 4: const pw.FixedColumnWidth(70), // GROSS AMT.
+                        });
+
+              pw.TableRow buildHeaderRow() => pw.TableRow(
+                decoration: const pw.BoxDecoration(color: PdfColors.white),
+                children: [
+                  _buildTh('S.N.', align: pw.TextAlign.center),
+                  if (isPhotoMode) _buildTh('PHOTO', align: pw.TextAlign.center),
+                  _buildTh('PARTICULAR', align: pw.TextAlign.left),
+                  if (hasItemDiscounts) ...[
+                    _buildTh('QTY', align: pw.TextAlign.center),
+                    _buildTh('MRP', align: pw.TextAlign.center),
+                    _buildTh('LESS %', align: pw.TextAlign.center),
+                    _buildTh('NET RATE', align: pw.TextAlign.center),
+                  ] else ...[
+                    _buildTh('QTY', align: pw.TextAlign.center),
+                    _buildTh('PRICE', align: pw.TextAlign.center),
+                  ],
+                  if (hasGst) ...[
+                    _buildTh('NET. AMT', align: pw.TextAlign.right),
+                    _buildTh('GST%', align: pw.TextAlign.center),
+                  ],
+                  _buildTh(hasGst ? 'GROSS AMT.' : 'AMOUNT', align: pw.TextAlign.right),
+                ],
+              );
+
+              pw.TableRow buildItemRow(QuotationItem it, int sn) {
+                final img = (it.imageUrl != null) ? itemImages[it.imageUrl!] : null;
+                return pw.TableRow(
+                  children: [
+                    pw.Container(
+                      padding: const pw.EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+                      alignment: pw.Alignment.center,
+                      child: pw.Text('$sn', style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold)),
+                    ),
+                    if (isPhotoMode)
+                      pw.Container(
+                        padding: const pw.EdgeInsets.all(2),
+                        alignment: pw.Alignment.center,
+                        child: img != null
+                            ? pw.Container(width: 38, height: 38, child: pw.Image(img, fit: pw.BoxFit.contain))
+                            : pw.Text(dashChar, style: const pw.TextStyle(fontSize: 7, color: PdfColors.grey500)),
+                      ),
+                    pw.Container(
+                      padding: const pw.EdgeInsets.fromLTRB(6, 4, 6, 4),
+                      alignment: pw.Alignment.centerLeft,
+                      child: pw.Column(
+                        crossAxisAlignment: pw.CrossAxisAlignment.start,
                         children: [
-                          _buildTh('S.N.', align: pw.TextAlign.center),
-                          if (isPhotoMode) _buildTh('PHOTO', align: pw.TextAlign.center),
-                          _buildTh('PARTICULAR', align: pw.TextAlign.left),
-                          if (hasItemDiscounts) ...[
-                            _buildTh('QTY', align: pw.TextAlign.center),
-                            _buildTh('MRP', align: pw.TextAlign.center),
-                            _buildTh('LESS %', align: pw.TextAlign.center),
-                            _buildTh('NET RATE', align: pw.TextAlign.center),
-                          ] else ...[
-                            _buildTh('QTY', align: pw.TextAlign.center),
-                            _buildTh('PRICE', align: pw.TextAlign.center),
-                          ],
-                          if (hasGst) ...[
-                            _buildTh('NET. AMT', align: pw.TextAlign.right),
-                            _buildTh('GST%', align: pw.TextAlign.center),
-                          ],
-                          _buildTh(hasGst ? 'GROSS AMT.' : 'AMOUNT', align: pw.TextAlign.right),
+                          pw.Text(_cleanItemName(it.name).toUpperCase(), style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold)),
+                          if (it.installationCharge > 0)
+                            pw.Text('* Includes Fitting: $currSymbol${formatAmount(it.installationCharge)}', style: pw.TextStyle(fontSize: 7, color: PdfColor.fromHex('#0369A1'))),
                         ],
                       ),
-
-                      // Table Rows
-                      ...quotation.items.asMap().entries.map((entry) {
-                        final idx = entry.key;
-                        final it = entry.value;
-                        final img = (it.imageUrl != null) ? itemImages[it.imageUrl!] : null;
-
-                        return pw.TableRow(
+                    ),
+                    if (hasItemDiscounts) ...[
+                      pw.Container(
+                        padding: const pw.EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+                        alignment: pw.Alignment.center,
+                        child: pw.Text('${it.quantity == it.quantity.roundToDouble() ? it.quantity.toInt() : it.quantity} ${it.unit}', style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold)),
+                      ),
+                      pw.Container(
+                        padding: const pw.EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+                        alignment: pw.Alignment.center,
+                        child: pw.Text(formatPrice(it.mrp != null && it.mrp! > 0 ? it.mrp! : it.price), style: const pw.TextStyle(fontSize: 8)),
+                      ),
+                      pw.Container(
+                        padding: const pw.EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+                        alignment: pw.Alignment.center,
+                        child: pw.Text(
+                          (it.discountPercent != null && it.discountPercent! > 0)
+                              ? '${it.discountPercent! == it.discountPercent!.roundToDouble() ? it.discountPercent!.toInt() : it.discountPercent}%'
+                              : dashChar,
+                          style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold, color: (it.discountPercent != null && it.discountPercent! > 0) ? PdfColor.fromHex('#DC2626') : PdfColors.black),
+                        ),
+                      ),
+                      pw.Container(
+                        padding: const pw.EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+                        alignment: pw.Alignment.center,
+                        child: pw.Text(formatPrice(it.price), style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold)),
+                      ),
+                    ] else ...[
+                      pw.Container(
+                        padding: const pw.EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+                        alignment: pw.Alignment.center,
+                        child: pw.Text('${it.quantity == it.quantity.roundToDouble() ? it.quantity.toInt() : it.quantity} ${it.unit}', style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold)),
+                      ),
+                      pw.Container(
+                        padding: const pw.EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+                        alignment: pw.Alignment.center,
+                        child: pw.Row(
+                          mainAxisSize: pw.MainAxisSize.min,
+                          mainAxisAlignment: pw.MainAxisAlignment.center,
                           children: [
-                            // S.N.
-                            pw.Container(
-                              padding: const pw.EdgeInsets.symmetric(vertical: 4, horizontal: 2),
-                              alignment: pw.Alignment.center,
-                              child: pw.Text('${idx + 1}', style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold)),
-                            ),
-
-                            // PHOTO
-                            if (isPhotoMode)
-                              pw.Container(
-                                padding: const pw.EdgeInsets.all(2),
-                                alignment: pw.Alignment.center,
-                                child: img != null
-                                    ? pw.Container(
-                                        width: 38,
-                                        height: 38,
-                                        child: pw.Image(img, fit: pw.BoxFit.contain),
-                                      )
-                                    : pw.Text('—', style: const pw.TextStyle(fontSize: 7, color: PdfColors.grey500)),
-                              ),
-
-                            // PARTICULAR
-                            pw.Container(
-                              padding: const pw.EdgeInsets.fromLTRB(6, 4, 6, 4),
-                              alignment: pw.Alignment.centerLeft,
-                              child: pw.Column(
-                                crossAxisAlignment: pw.CrossAxisAlignment.start,
-                                children: [
-                                  pw.Text(
-                                    _cleanItemName(it.name).toUpperCase(),
-                                    style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold),
-                                  ),
-                                  if (isMachinery && it.specification != null && it.specification!.isNotEmpty)
-                                    pw.Text(
-                                      it.specification!,
-                                      style: const pw.TextStyle(fontSize: 7.5, color: PdfColors.grey800),
-                                    ),
-                                  if (isMachinery && it.size != null && it.size!.isNotEmpty)
-                                    pw.Text(
-                                      'Size: ${it.size}',
-                                      style: const pw.TextStyle(fontSize: 7.5, color: PdfColors.grey700),
-                                    ),
-                                  if (it.installationCharge > 0)
-                                    pw.Text(
-                                      '* Includes Fitting: $currSymbol${formatAmount(it.installationCharge)}',
-                                      style: pw.TextStyle(fontSize: 7, color: PdfColor.fromHex('#0369A1')),
-                                    ),
-                                ],
-                              ),
-                            ),
-
-                            // Columns: QTY, then MRP, LESS %, NET RATE or standard QTY, PRICE
-                            if (hasItemDiscounts) ...[
-                              // QTY (Always First)
-                              pw.Container(
-                                padding: const pw.EdgeInsets.symmetric(vertical: 4, horizontal: 2),
-                                alignment: pw.Alignment.center,
-                                child: pw.Text(
-                                  '${it.quantity == it.quantity.roundToDouble() ? it.quantity.toInt() : it.quantity} ${it.unit}',
-                                  style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold),
-                                ),
-                              ),
-                              // MRP
-                              pw.Container(
-                                padding: const pw.EdgeInsets.symmetric(vertical: 4, horizontal: 2),
-                                alignment: pw.Alignment.center,
-                                child: pw.Text(
-                                  formatPrice(it.mrp != null && it.mrp! > 0 ? it.mrp! : it.price),
-                                  style: const pw.TextStyle(fontSize: 8),
-                                ),
-                              ),
-                              // LESS %
-                              pw.Container(
-                                padding: const pw.EdgeInsets.symmetric(vertical: 4, horizontal: 2),
-                                alignment: pw.Alignment.center,
-                                child: pw.Text(
-                                  (it.discountPercent != null && it.discountPercent! > 0)
-                                      ? '${it.discountPercent! == it.discountPercent!.roundToDouble() ? it.discountPercent!.toInt() : it.discountPercent}%'
-                                      : '—',
-                                  style: pw.TextStyle(
-                                    fontSize: 8,
-                                    fontWeight: pw.FontWeight.bold,
-                                    color: (it.discountPercent != null && it.discountPercent! > 0)
-                                        ? PdfColor.fromHex('#DC2626')
-                                        : PdfColors.black,
-                                  ),
-                                ),
-                              ),
-                              // NET RATE
-                              pw.Container(
-                                padding: const pw.EdgeInsets.symmetric(vertical: 4, horizontal: 2),
-                                alignment: pw.Alignment.center,
-                                child: pw.Text(
-                                  formatPrice(it.price),
-                                  style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold),
-                                ),
-                              ),
-                            ] else ...[
-                              // QTY
-                              pw.Container(
-                                padding: const pw.EdgeInsets.symmetric(vertical: 4, horizontal: 2),
-                                alignment: pw.Alignment.center,
-                                child: pw.Text(
-                                  '${it.quantity == it.quantity.roundToDouble() ? it.quantity.toInt() : it.quantity} ${it.unit}',
-                                  style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold),
-                                ),
-                              ),
-
-                              // PRICE
-                              pw.Container(
-                                padding: const pw.EdgeInsets.symmetric(vertical: 4, horizontal: 2),
-                                alignment: pw.Alignment.center,
-                                child: pw.Row(
-                                  mainAxisSize: pw.MainAxisSize.min,
-                                  mainAxisAlignment: pw.MainAxisAlignment.center,
-                                  children: [
-                                    pw.Text(
-                                      formatPrice(it.price),
-                                      style: const pw.TextStyle(fontSize: 8),
-                                    ),
-                                    if (it.isGstInclusive || RegExp(r'\b(inc[\s.]*gst|inclusive)\b', caseSensitive: false).hasMatch('${it.name} ${it.gstText ?? ''}')) ...[
-                                      pw.SizedBox(width: 2),
-                                      pw.Text(
-                                        it.gstInclusiveText?.isNotEmpty == true
-                                            ? '(${it.gstInclusiveText})'
-                                            : (it.gstText != null && RegExp(r'\b(5%|12%|18%|28%)\b').hasMatch(it.gstText!)
-                                                ? '(${it.gstRate.toInt()}% Inc. GST)'
-                                                : '(Inc. GST)'),
-                                        style: pw.TextStyle(fontSize: 6, fontWeight: pw.FontWeight.bold, color: PdfColor.fromHex('#15803D')),
-                                      ),
-                                    ],
-                                  ],
-                                ),
+                            pw.Text(formatPrice(it.price), style: const pw.TextStyle(fontSize: 8)),
+                            if (it.isGstInclusive || RegExp(r'\b(inc[\s.]*gst|inclusive)\b', caseSensitive: false).hasMatch('${it.name} ${it.gstText ?? ''}')) ...[
+                              pw.SizedBox(width: 2),
+                              pw.Text(
+                                it.gstInclusiveText?.isNotEmpty == true
+                                    ? '(${it.gstInclusiveText})'
+                                    : (it.gstText != null && RegExp(r'\b(5%|12%|18%|28%)\b').hasMatch(it.gstText!)
+                                        ? '(${it.gstRate.toInt()}% Inc. GST)'
+                                        : '(Inc. GST)'),
+                                style: pw.TextStyle(fontSize: 6, fontWeight: pw.FontWeight.bold, color: PdfColor.fromHex('#15803D')),
                               ),
                             ],
-
-                            // NET. AMT
-                            if (hasGst)
-                              pw.Container(
-                                padding: const pw.EdgeInsets.symmetric(vertical: 4, horizontal: 4),
-                                alignment: pw.Alignment.centerRight,
-                                child: pw.Text(
-                                  formatAmount(it.netAmount),
-                                  style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold),
-                                ),
-                              ),
-
-                            // GST%
-                            if (hasGst)
-                              pw.Container(
-                                padding: const pw.EdgeInsets.symmetric(vertical: 4, horizontal: 2),
-                                alignment: pw.Alignment.center,
-                                child: pw.Text(
-                                  it.gstRate == 0 ? (it.isGstInclusive ? '0% inc.' : '0%') : '${it.gstRate.toInt()}%',
-                                  style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold),
-                                ),
-                              ),
-
-                            // GROSS AMT
-                            pw.Container(
-                              padding: const pw.EdgeInsets.symmetric(vertical: 4, horizontal: 4),
-                              alignment: pw.Alignment.centerRight,
-                              child: pw.Text(
-                                formatAmount(hasGst ? it.grossAmount : it.netAmount),
-                                style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold),
-                              ),
-                            ),
                           ],
-                        );
-                      }),
+                        ),
+                      ),
+                    ],
+                    if (hasGst)
+                      pw.Container(
+                        padding: const pw.EdgeInsets.symmetric(vertical: 4, horizontal: 4),
+                        alignment: pw.Alignment.centerRight,
+                        child: pw.Text(formatAmount(it.netAmount), style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold)),
+                      ),
+                    if (hasGst)
+                      pw.Container(
+                        padding: const pw.EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+                        alignment: pw.Alignment.center,
+                        child: pw.Text(it.gstRate == 0 ? (it.isGstInclusive ? '0% inc.' : '0%') : '${it.gstRate.toInt()}%', style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold)),
+                      ),
+                    pw.Container(
+                      padding: const pw.EdgeInsets.symmetric(vertical: 4, horizontal: 4),
+                      alignment: pw.Alignment.centerRight,
+                      child: pw.Text(formatAmount(hasGst ? it.grossAmount : it.netAmount), style: pw.TextStyle(fontSize: 8.5, fontWeight: pw.FontWeight.bold)),
+                    ),
+                  ],
+                );
+              }
+
+              final hasStdSections = quotation.items.any((it) => (it.section ?? '').trim().isNotEmpty);
+              if (!hasStdSections) {
+                return [
+                  pw.Table(
+                    border: const pw.TableBorder(
+                      left: pw.BorderSide(color: PdfColors.black, width: 2),
+                      right: pw.BorderSide(color: PdfColors.black, width: 2),
+                      bottom: pw.BorderSide(color: PdfColors.black, width: 1.5),
+                      horizontalInside: pw.BorderSide(color: PdfColors.black, width: 1),
+                      verticalInside: pw.BorderSide(color: PdfColors.black, width: 1),
+                    ),
+                    columnWidths: stdColWidths,
+                    children: [
+                      buildHeaderRow(),
+                      ...quotation.items.asMap().entries.map((entry) => buildItemRow(entry.value, entry.key + 1)),
                     ],
                   ),
+                ];
+              }
+
+              // Group items by section preserving first-seen order with full-width CENTERED section headers
+              final secOrder = <String>[];
+              final secMap = <String, List<QuotationItem>>{};
+              for (final it in quotation.items) {
+                final s = (it.section ?? '').trim();
+                if (!secMap.containsKey(s)) {
+                  secOrder.add(s);
+                  secMap[s] = <QuotationItem>[];
+                }
+                secMap[s]!.add(it);
+              }
+
+              final widgets = <pw.Widget>[
+                pw.Table(
+                  border: const pw.TableBorder(
+                    left: pw.BorderSide(color: PdfColors.black, width: 2),
+                    right: pw.BorderSide(color: PdfColors.black, width: 2),
+                    bottom: pw.BorderSide(color: PdfColors.black, width: 1.5),
+                    verticalInside: pw.BorderSide(color: PdfColors.black, width: 1),
+                  ),
+                  columnWidths: stdColWidths,
+                  children: [buildHeaderRow()],
+                ),
+              ];
+
+              int stdSn = 0;
+              for (int gIdx = 0; gIdx < secOrder.length; gIdx++) {
+                final secName = secOrder[gIdx];
+                final grpItems = secMap[secName]!;
+                final isLast = gIdx == secOrder.length - 1;
+                if (secName.isNotEmpty) {
+                  widgets.add(
+                    pw.Container(
+                      width: double.infinity,
+                      padding: const pw.EdgeInsets.symmetric(vertical: 5, horizontal: 8),
+                      alignment: pw.Alignment.center,
+                      decoration: pw.BoxDecoration(
+                        color: PdfColor.fromHex('#F1F5F9'),
+                        border: const pw.Border(
+                          left: pw.BorderSide(color: PdfColors.black, width: 2),
+                          right: pw.BorderSide(color: PdfColors.black, width: 2),
+                          bottom: pw.BorderSide(color: PdfColors.black, width: 1.5),
+                        ),
+                      ),
+                      child: pw.Text(
+                        secName.toUpperCase(),
+                        textAlign: pw.TextAlign.center,
+                        style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold, letterSpacing: 0.8, color: PdfColor.fromHex('#0F172A')),
+                      ),
+                    ),
+                  );
+                }
+                widgets.add(
+                  pw.Table(
+                    border: pw.TableBorder(
+                      left: const pw.BorderSide(color: PdfColors.black, width: 2),
+                      right: const pw.BorderSide(color: PdfColors.black, width: 2),
+                      bottom: pw.BorderSide(color: PdfColors.black, width: isLast ? 1.5 : 1),
+                      horizontalInside: const pw.BorderSide(color: PdfColors.black, width: 1),
+                      verticalInside: const pw.BorderSide(color: PdfColors.black, width: 1),
+                    ),
+                    columnWidths: stdColWidths,
+                    children: grpItems.map((it) => buildItemRow(it, ++stdSn)).toList(),
+                  ),
+                );
+              }
+              return widgets;
+            })(),
 
                   // ==============================================================
                   // 5-7. SUMMARY, CHARGES, TOTAL PAYABLE & FOOTER

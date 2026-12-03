@@ -50,6 +50,7 @@ class _CreateQuotationScreenState extends State<CreateQuotationScreen> {
   bool _isChargesCardOpen = true;
   bool _isNotesCardOpen = true;
   bool _showOnlyUnpriced = false;
+  bool _stdSectionsEnabled = false;
   Set<QuotationItem> _unpricedSnapshotItems = {};
   final ScrollController _scrollController = ScrollController();
   final TextEditingController _itemSearchCtrl = TextEditingController();
@@ -951,6 +952,68 @@ class _CreateQuotationScreenState extends State<CreateQuotationScreen> {
                         ),
                       ),
                       const SizedBox(width: 6),
+                      if (!isMachinery) ...[
+                        Builder(
+                          builder: (ctx) {
+                            final hasSec = qp.items.any((it) => (it.section ?? '').trim().isNotEmpty);
+                            final isSecOn = _stdSectionsEnabled || hasSec;
+                            return InkWell(
+                              onTap: () async {
+                                if (isSecOn) {
+                                  qp.clearAllSections();
+                                  setState(() => _stdSectionsEnabled = false);
+                                } else {
+                                  setState(() => _stdSectionsEnabled = true);
+                                  final secCtrl = TextEditingController(text: 'SECTION A');
+                                  final name = await showDialog<String>(
+                                    context: context,
+                                    builder: (dCtx) => AlertDialog(
+                                      title: const Text('Naya Section Add Karein', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+                                      content: TextField(
+                                        controller: secCtrl,
+                                        autofocus: true,
+                                        textCapitalization: TextCapitalization.characters,
+                                        decoration: const InputDecoration(hintText: 'e.g. SECTION A, SECTION 2'),
+                                      ),
+                                      actions: [
+                                        TextButton(onPressed: () => Navigator.pop(dCtx), child: const Text('Cancel')),
+                                        ElevatedButton(onPressed: () => Navigator.pop(dCtx, secCtrl.text.trim()), child: const Text('Add')),
+                                      ],
+                                    ),
+                                  );
+                                  if (name != null && name.isNotEmpty) {
+                                    final clean = name.toUpperCase();
+                                    if (qp.items.length == 1 && qp.items.first.name.trim().isEmpty && (qp.items.first.section ?? '').isEmpty) {
+                                      final updated = qp.items.first.copyWith(section: clean);
+                                      qp.updateItem(0, updated);
+                                    } else {
+                                      qp.addSection(clean);
+                                    }
+                                  }
+                                }
+                              },
+                              borderRadius: BorderRadius.circular(20),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                margin: const EdgeInsets.only(right: 6),
+                                decoration: BoxDecoration(
+                                  color: isSecOn ? const Color(0xFFF5F3FF) : const Color(0xFFF8FAFC),
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(color: isSecOn ? const Color(0xFF7C3AED) : const Color(0xFFCBD5E1), width: 1.5),
+                                ),
+                                child: Text(
+                                  isSecOn ? 'Sections: ON' : '+ Sections',
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: isSecOn ? const Color(0xFF6D28D9) : const Color(0xFF64748B),
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ],
                       InkWell(
                         onTap: () => qp.togglePresentationMode(),
                         borderRadius: BorderRadius.circular(20),
@@ -1059,6 +1122,7 @@ class _CreateQuotationScreenState extends State<CreateQuotationScreen> {
                   }
                 }
                 final hasAnyDisc = qp.items.any((x) => (x.discountPercent != null && x.discountPercent! > 0) || (x.mrp != null && x.mrp! > 0));
+                final hasAnySec = qp.items.any((x) => (x.section ?? '').trim().isNotEmpty);
                 return InlineItemCard(
                   key: ValueKey(it.id ?? 'row_$idx'),
                   item: it,
@@ -1067,6 +1131,7 @@ class _CreateQuotationScreenState extends State<CreateQuotationScreen> {
                   isPhotoMode: isPhotoMode,
                   gstMode: qp.gstMode,
                   hasDiscountColumns: hasAnyDisc,
+                  showStandardSections: !isMachinery && (_stdSectionsEnabled || hasAnySec),
                   onChanged: (updated) => qp.updateItem(idx, updated),
                   onDelete: () => qp.removeItem(idx),
                   onPhotoZoom: _showPhotoZoom,
@@ -1229,7 +1294,7 @@ class _CreateQuotationScreenState extends State<CreateQuotationScreen> {
               ),
               const SizedBox(height: 8),
             ] else ...[
-              // Standard Mode: Add Another Item
+              // Standard Mode: Add Another Item + Optional Naya Section
               InkWell(
                 onTap: () => qp.addNewBlankRow(),
                 borderRadius: BorderRadius.circular(12),
@@ -1253,6 +1318,53 @@ class _CreateQuotationScreenState extends State<CreateQuotationScreen> {
                   ),
                 ),
               ),
+              if (_stdSectionsEnabled || qp.items.any((it) => (it.section ?? '').trim().isNotEmpty)) ...[
+                const SizedBox(height: 8),
+                InkWell(
+                  onTap: () async {
+                    final secCtrl = TextEditingController(text: 'SECTION 2');
+                    final name = await showDialog<String>(
+                      context: context,
+                      builder: (dCtx) => AlertDialog(
+                        title: const Text('Naya Section Add Karein', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold)),
+                        content: TextField(
+                          controller: secCtrl,
+                          autofocus: true,
+                          textCapitalization: TextCapitalization.characters,
+                          decoration: const InputDecoration(hintText: 'e.g. SECTION 2, CROCKERY SECTION'),
+                        ),
+                        actions: [
+                          TextButton(onPressed: () => Navigator.pop(dCtx), child: const Text('Cancel')),
+                          ElevatedButton(onPressed: () => Navigator.pop(dCtx, secCtrl.text.trim()), child: const Text('Add')),
+                        ],
+                      ),
+                    );
+                    if (name != null && name.isNotEmpty) {
+                      qp.addSection(name.toUpperCase());
+                    }
+                  },
+                  borderRadius: BorderRadius.circular(12),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 11),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFAF5FF),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0xFF7C3AED), width: 1.5),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: const [
+                        Icon(Icons.create_new_folder_outlined, color: Color(0xFF6D28D9), size: 17),
+                        SizedBox(width: 6),
+                        Text(
+                          '+ Naya Section Add Karein',
+                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Color(0xFF6D28D9)),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
               const SizedBox(height: 8),
             ],
 

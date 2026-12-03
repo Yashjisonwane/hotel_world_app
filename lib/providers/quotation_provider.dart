@@ -566,6 +566,12 @@ class QuotationProvider extends ChangeNotifier {
   }
 
   void addNewBlankRow({String? section}) {
+    final resolvedSec = section ??
+        (_items.isNotEmpty
+            ? _items.reversed
+                .map((it) => (it.section ?? '').trim())
+                .firstWhere((s) => s.isNotEmpty, orElse: () => '')
+            : '');
     final newItem = QuotationItem(
       serialNumber: _items.length + 1,
       name: '',
@@ -574,10 +580,17 @@ class QuotationProvider extends ChangeNotifier {
       price: 0.0,
       gstRate: _gstMode != 'WITHOUT_GST' ? 18.0 : 0.0,
       isGstAdded: _gstMode == 'WITH_GST',
-      section: section,
+      section: resolvedSec.isNotEmpty ? resolvedSec : null,
     );
     newItem.recalculate();
     _items.add(newItem);
+    notifyListeners();
+  }
+
+  void clearAllSections() {
+    for (final it in _items) {
+      it.section = null;
+    }
     notifyListeners();
   }
 

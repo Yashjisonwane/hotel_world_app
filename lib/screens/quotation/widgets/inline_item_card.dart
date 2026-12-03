@@ -24,6 +24,7 @@ class InlineItemCard extends StatefulWidget {
   final ValueChanged<String> onPhotoZoom;
   final void Function(List<QuotationItem> items)? onMultiItemPaste;
   final bool hasDiscountColumns;
+  final bool showStandardSections;
 
   const InlineItemCard({
     super.key,
@@ -37,6 +38,7 @@ class InlineItemCard extends StatefulWidget {
     required this.onPhotoZoom,
     this.onMultiItemPaste,
     this.hasDiscountColumns = false,
+    this.showStandardSections = false,
   });
 
   @override
@@ -993,6 +995,42 @@ class _InlineItemCardState extends State<InlineItemCard> {
                       ],
                     ),
                   ),
+
+                // STANDARD MODE OPTIONAL SECTION INPUT (when Sections Toggle is ON)
+                if (!widget.isMachinery && (widget.showStandardSections || (widget.item.section ?? '').trim().isNotEmpty)) ...[
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF5F3FF),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: const Color(0xFFDDD6FE)),
+                    ),
+                    child: Row(
+                      children: [
+                        const Text('SECTION:', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFF6D28D9))),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: TextField(
+                            controller: _sectionCtrl,
+                            textCapitalization: TextCapitalization.characters,
+                            textAlign: TextAlign.center,
+                            onChanged: (_) => _notifyChange(),
+                            style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800),
+                            decoration: InputDecoration(
+                              hintText: 'SECTION A / SECTION 2',
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                              isDense: true,
+                              fillColor: AppColors.white,
+                              filled: true,
+                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: const BorderSide(color: Color(0xFFC4B5FD))),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
 
                 // MACHINERY EXTRA FIELDS
                 if (widget.isMachinery && !isNormal) ...[
