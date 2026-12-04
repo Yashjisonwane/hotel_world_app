@@ -21,7 +21,7 @@ class AppUpdateService {
     }
   }
 
-  static const String currentVersion = '1.0.38';
+  static const String currentVersion = '1.0.35';
 
   /// Dynamically retrieves currently installed build number from OS package info
   static Future<int> getInstalledBuildNumber() async {

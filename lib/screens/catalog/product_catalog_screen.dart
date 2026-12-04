@@ -49,173 +49,6 @@ class _ProductCatalogScreenState extends State<ProductCatalogScreen> {
     });
   }
 
-  Future<void> _forceRefreshCatalog(ProductProvider prodProv, String backendUrl) async {
-    for (final p in prodProv.products) {
-      final url = ApiConstants.resolveImageUrl(p.imageUrl, backendUrl);
-      if (url.isNotEmpty) {
-        await CachedNetworkImage.evictFromCache(url);
-      }
-    }
-    await prodProv.fetchProducts(refresh: true);
-  }
-
-  void _showProductPhotoDialog(Product p, String backendUrl, AuthProvider auth) {
-    final imgUrl = ApiConstants.resolveImageUrl(p.imageUrl, backendUrl);
-    final canEdit = auth.isAdmin || auth.canManageCatalog;
-
-    showDialog(
-      context: context,
-      builder: (dCtx) {
-        bool isUploading = false;
-        return StatefulBuilder(
-          builder: (sCtx, setDState) {
-            Future<void> pickAndUpload(ImageSource source) async {
-              final picker = ImagePicker();
-              final picked = await picker.pickImage(source: source, imageQuality: 85);
-              if (picked == null) return;
-              setDState(() => isUploading = true);
-              final oldUrl = ApiConstants.resolveImageUrl(p.imageUrl, backendUrl);
-              final ok = await context.read<ProductProvider>().saveProduct(
-                    id: p.id,
-                    name: p.name,
-                    itemCode: p.itemCode,
-                    category: p.category,
-                    sellingPrice: p.sellingPrice,
-                    purchasePrice: p.purchasePrice,
-                    mrp: p.mrp,
-                    unit: p.unit,
-                    taxRate: p.taxRate,
-                    description: p.description,
-                    photoFile: File(picked.path),
-                  );
-              if (oldUrl.isNotEmpty) {
-                await CachedNetworkImage.evictFromCache(oldUrl);
-              }
-              if (sCtx.mounted) setDState(() => isUploading = false);
-              if (ok && mounted) {
-                if (dCtx.mounted) Navigator.pop(dCtx);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Product photo update ho gaya!'), backgroundColor: AppColors.success),
-                );
-              }
-            }
-
-            return Dialog(
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-              insetPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 24),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            p.name,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: Color(0xFF0F172A)),
-                          ),
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.close, size: 20),
-                          onPressed: () => Navigator.pop(dCtx),
-                          padding: EdgeInsets.zero,
-                          constraints: const BoxConstraints(),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Container(
-                      height: 260,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF8FAFC),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: const Color(0xFFE2E8F0)),
-                      ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(10),
-                        child: isUploading
-                            ? const Center(child: CircularProgressIndicator(color: AppColors.primary500))
-                            : imgUrl.isNotEmpty
-                                ? InteractiveViewer(
-                                    minScale: 0.8,
-                                    maxScale: 4.0,
-                                    child: CachedNetworkImage(
-                                      imageUrl: imgUrl,
-                                      fit: BoxFit.contain,
-                                      placeholder: (_, __) => const Center(child: CircularProgressIndicator(strokeWidth: 2)),
-                                      errorWidget: (_, __, ___) => const Center(
-                                        child: Icon(Icons.broken_image_outlined, size: 48, color: AppColors.slate400),
-                                      ),
-                                    ),
-                                  )
-                                : const Center(
-                                    child: Icon(Icons.image_not_supported_outlined, size: 48, color: AppColors.slate400),
-                                  ),
-                      ),
-                    ),
-                    if (canEdit) ...[
-                      const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: ElevatedButton.icon(
-                              onPressed: isUploading ? null : () => pickAndUpload(ImageSource.camera),
-                              icon: const Icon(Icons.camera_alt_outlined, size: 16),
-                              label: const Text('Camera', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold)),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFFD97706),
-                                foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(vertical: 10),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              onPressed: isUploading ? null : () => pickAndUpload(ImageSource.gallery),
-                              icon: const Icon(Icons.photo_library_outlined, size: 16),
-                              label: const Text('Gallery', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold)),
-                              style: OutlinedButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(vertical: 10),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                    const SizedBox(height: 12),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          p.itemCode.isNotEmpty ? 'Code: ${p.itemCode}' : p.category,
-                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF475569)),
-                        ),
-                        ElevatedButton(
-                          onPressed: () => Navigator.pop(dCtx),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF0F172A),
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                          ),
-                          child: const Text('Close', style: TextStyle(fontSize: 12)),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        );
-      },
-    );
-  }
-
   void _showPricingCalculatorSheet(Product product) {
     showModalBottomSheet(
       context: context,
@@ -435,8 +268,6 @@ class _ProductCatalogScreenState extends State<ProductCatalogScreen> {
     String unit = product?.unit ?? 'Pcs';
     double taxRate = product?.taxRate ?? 18.0;
     File? selectedPhoto;
-    final backendUrl = context.read<SettingsProvider>().backendUrl;
-    final existingImgUrl = ApiConstants.resolveImageUrl(product?.imageUrl, backendUrl);
 
     showModalBottomSheet(
       context: context,
@@ -483,16 +314,7 @@ class _ProductCatalogScreenState extends State<ProductCatalogScreen> {
                           ),
                           child: selectedPhoto != null
                               ? ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.file(selectedPhoto!, fit: BoxFit.cover))
-                              : existingImgUrl.isNotEmpty
-                                  ? ClipRRect(
-                                      borderRadius: BorderRadius.circular(12),
-                                      child: CachedNetworkImage(
-                                        imageUrl: existingImgUrl,
-                                        fit: BoxFit.cover,
-                                        errorWidget: (_, __, ___) => const Icon(Icons.add_a_photo, color: AppColors.slate500, size: 28),
-                                      ),
-                                    )
-                                  : const Icon(Icons.add_a_photo, color: AppColors.slate500, size: 28),
+                              : const Icon(Icons.add_a_photo, color: AppColors.slate500, size: 28),
                         ),
                       ),
                     ),
@@ -588,7 +410,7 @@ class _ProductCatalogScreenState extends State<ProductCatalogScreen> {
             ),
           IconButton(
             icon: const Icon(Icons.refresh),
-            onPressed: () => _forceRefreshCatalog(prodProv, backendUrl),
+            onPressed: () => prodProv.fetchProducts(refresh: true),
           ),
         ],
       ),
@@ -657,7 +479,7 @@ class _ProductCatalogScreenState extends State<ProductCatalogScreen> {
                 : prodProv.products.isEmpty
                     ? const Center(child: Text('No products found.'))
                     : RefreshIndicator(
-                        onRefresh: () => _forceRefreshCatalog(prodProv, backendUrl),
+                        onRefresh: () => prodProv.fetchProducts(refresh: true),
                         child: ListView.separated(
                           controller: _scrollController,
                           padding: const EdgeInsets.all(12),
@@ -688,35 +510,31 @@ class _ProductCatalogScreenState extends State<ProductCatalogScreen> {
                                 child: Row(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    // 1. Photo Thumbnail (Tap to inspect / update photo like Web)
-                                    InkWell(
-                                      onTap: () => _showProductPhotoDialog(p, backendUrl, auth),
+                                    // 1. Photo Thumbnail
+                                    ClipRRect(
                                       borderRadius: BorderRadius.circular(8),
-                                      child: ClipRRect(
-                                        borderRadius: BorderRadius.circular(8),
-                                        child: Container(
-                                          width: 54,
-                                          height: 54,
-                                          color: const Color(0xFFF1F5F9),
-                                          child: imgUrl.isNotEmpty
-                                              ? CachedNetworkImage(
-                                                  imageUrl: imgUrl,
-                                                  fit: BoxFit.cover,
-                                                  placeholder: (_, __) => const Center(
-                                                    child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
-                                                  ),
-                                                  errorWidget: (_, __, ___) => const Icon(
-                                                    Icons.camera_alt_outlined,
-                                                    color: AppColors.slate400,
-                                                    size: 22,
-                                                  ),
-                                                )
-                                              : const Icon(
+                                      child: Container(
+                                        width: 54,
+                                        height: 54,
+                                        color: const Color(0xFFF1F5F9),
+                                        child: imgUrl.isNotEmpty
+                                            ? CachedNetworkImage(
+                                                imageUrl: imgUrl,
+                                                fit: BoxFit.cover,
+                                                placeholder: (_, __) => const Center(
+                                                  child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+                                                ),
+                                                errorWidget: (_, __, ___) => const Icon(
                                                   Icons.camera_alt_outlined,
                                                   color: AppColors.slate400,
                                                   size: 22,
                                                 ),
-                                        ),
+                                              )
+                                            : const Icon(
+                                                Icons.camera_alt_outlined,
+                                                color: AppColors.slate400,
+                                                size: 22,
+                                              ),
                                       ),
                                     ),
                                     const SizedBox(width: 12),

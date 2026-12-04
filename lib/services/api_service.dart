@@ -307,20 +307,6 @@ class ApiService {
     }
   }
 
-  Future<String?> getNextQuotationNumber({String prefix = 'HW/26-27/'}) async {
-    try {
-      final res = await _dio.get(
-        ApiConstants.quotationNextNumber,
-        queryParameters: {'prefix': prefix},
-      );
-      if (res.data != null && res.data['success'] == true && res.data['nextNumber'] != null) {
-        final next = res.data['nextNumber'].toString().trim();
-        if (next.isNotEmpty) return next;
-      }
-    } catch (_) {}
-    return null;
-  }
-
   Future<Quotation> getQuotationById(String id) async {
     final res = await _dio.get('${ApiConstants.quotations}/$id');
     if (res.data != null && res.data['quotation'] != null) {
