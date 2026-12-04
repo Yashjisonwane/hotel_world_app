@@ -1134,6 +1134,9 @@ class _CreateQuotationScreenState extends State<CreateQuotationScreen> {
                   showStandardSections: !isMachinery && (_stdSectionsEnabled || hasAnySec),
                   onChanged: (updated) => qp.updateItem(idx, updated),
                   onDelete: () => qp.removeItem(idx),
+                  onInsertBelow: () => qp.insertBlankRowAfter(idx),
+                  onMoveUp: idx > 0 ? () => qp.moveItem(idx, -1, respectSections: isMachinery || _stdSectionsEnabled || hasAnySec) : null,
+                  onMoveDown: idx < qp.items.length - 1 ? () => qp.moveItem(idx, 1, respectSections: isMachinery || _stdSectionsEnabled || hasAnySec) : null,
                   onPhotoZoom: _showPhotoZoom,
                   onMultiItemPaste: (newItems) => qp.insertItemsAfter(idx, newItems),
                 );

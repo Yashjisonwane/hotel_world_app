@@ -587,6 +587,50 @@ class QuotationProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  void insertBlankRowAfter(int index) {
+    if (index < 0 || index >= _items.length) {
+      addNewBlankRow();
+      return;
+    }
+    final ref = _items[index];
+    final refSec = (ref.section ?? '').trim();
+    final newItem = QuotationItem(
+      serialNumber: index + 2,
+      name: '',
+      quantity: 1.0,
+      unit: 'Pcs',
+      price: 0.0,
+      gstRate: _gstMode != 'WITHOUT_GST' ? 18.0 : 0.0,
+      isGstAdded: _gstMode == 'WITH_GST',
+      section: refSec.isNotEmpty ? refSec : null,
+    );
+    newItem.recalculate();
+    _items.insert(index + 1, newItem);
+    _reindexItems();
+    notifyListeners();
+  }
+
+  void moveItem(int index, int direction, {bool respectSections = false}) {
+    if (index < 0 || index >= _items.length) return;
+    int targetIdx = index + direction;
+    if (respectSections) {
+      final curSec = (_items[index].section ?? '').trim().toUpperCase();
+      targetIdx = -1;
+      for (int i = index + direction; i >= 0 && i < _items.length; i += direction) {
+        if ((_items[i].section ?? '').trim().toUpperCase() == curSec) {
+          targetIdx = i;
+          break;
+        }
+      }
+    }
+    if (targetIdx < 0 || targetIdx >= _items.length) return;
+    final tmp = _items[index];
+    _items[index] = _items[targetIdx];
+    _items[targetIdx] = tmp;
+    _reindexItems();
+    notifyListeners();
+  }
+
   void clearAllSections() {
     for (final it in _items) {
       it.section = null;

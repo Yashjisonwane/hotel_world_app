@@ -21,6 +21,9 @@ class InlineItemCard extends StatefulWidget {
   final String gstMode; // 'WITH_GST', 'WITHOUT_GST'
   final ValueChanged<QuotationItem> onChanged;
   final VoidCallback onDelete;
+  final VoidCallback? onInsertBelow;
+  final VoidCallback? onMoveUp;
+  final VoidCallback? onMoveDown;
   final ValueChanged<String> onPhotoZoom;
   final void Function(List<QuotationItem> items)? onMultiItemPaste;
   final bool hasDiscountColumns;
@@ -35,6 +38,9 @@ class InlineItemCard extends StatefulWidget {
     required this.gstMode,
     required this.onChanged,
     required this.onDelete,
+    this.onInsertBelow,
+    this.onMoveUp,
+    this.onMoveDown,
     required this.onPhotoZoom,
     this.onMultiItemPaste,
     this.hasDiscountColumns = false,
@@ -584,64 +590,130 @@ class _InlineItemCardState extends State<InlineItemCard> {
                     ],
                   ],
                 ),
-                Row(
-                  children: [
-                    // + Custom Item Button (Screenshot 3)
-                    InkWell(
-                      onTap: () {
-                        widget.item.productId = null;
-                        if (_nameCtrl.text.isEmpty) {
-                          _nameCtrl.text = 'Custom Product';
-                          _notifyChange();
-                        }
-                      },
-                      borderRadius: BorderRadius.circular(4),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFFFBEB),
-                          border: Border.all(color: const Color(0xFFFDE68A)),
+                Expanded(
+                  child: Wrap(
+                    alignment: WrapAlignment.end,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 5,
+                    runSpacing: 4,
+                    children: [
+                      // + Below Button
+                      if (widget.onInsertBelow != null)
+                        InkWell(
+                          onTap: widget.onInsertBelow,
+                          borderRadius: BorderRadius.circular(5),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFECFDF5),
+                              border: Border.all(color: const Color(0xFFA7F3D0)),
+                              borderRadius: BorderRadius.circular(5),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: const [
+                                Icon(Icons.add, size: 12, color: Color(0xFF059669)),
+                                SizedBox(width: 2),
+                                Text(
+                                  'Below',
+                                  style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Color(0xFF059669)),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      if (widget.onMoveUp != null || widget.onMoveDown != null) ...[
+                        InkWell(
+                          onTap: widget.onMoveUp,
                           borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: const [
-                            Icon(Icons.edit, size: 10, color: Color(0xFFB45309)),
-                            SizedBox(width: 3),
-                            Text(
-                              '+ Custom Item',
-                              style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Color(0xFFB45309)),
+                          child: Container(
+                            padding: const EdgeInsets.all(3),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF8FAFC),
+                              border: Border.all(color: const Color(0xFFCBD5E1)),
+                              borderRadius: BorderRadius.circular(4),
                             ),
-                          ],
+                            child: Icon(
+                              Icons.arrow_upward,
+                              size: 12,
+                              color: widget.onMoveUp != null ? const Color(0xFF334155) : const Color(0xFFCBD5E1),
+                            ),
+                          ),
+                        ),
+                        InkWell(
+                          onTap: widget.onMoveDown,
+                          borderRadius: BorderRadius.circular(4),
+                          child: Container(
+                            padding: const EdgeInsets.all(3),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF8FAFC),
+                              border: Border.all(color: const Color(0xFFCBD5E1)),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Icon(
+                              Icons.arrow_downward,
+                              size: 12,
+                              color: widget.onMoveDown != null ? const Color(0xFF334155) : const Color(0xFFCBD5E1),
+                            ),
+                          ),
+                        ),
+                      ],
+                      // + Custom Item Button (Screenshot 3)
+                      InkWell(
+                        onTap: () {
+                          widget.item.productId = null;
+                          if (_nameCtrl.text.isEmpty) {
+                            _nameCtrl.text = 'Custom Product';
+                            _notifyChange();
+                          }
+                        },
+                        borderRadius: BorderRadius.circular(4),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFFFBEB),
+                            border: Border.all(color: const Color(0xFFFDE68A)),
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: const [
+                              Icon(Icons.edit, size: 10, color: Color(0xFFB45309)),
+                              SizedBox(width: 3),
+                              Text(
+                                '+ Custom',
+                                style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Color(0xFFB45309)),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    // Delete Button (Screenshot 3)
-                    InkWell(
-                      onTap: widget.onDelete,
-                      borderRadius: BorderRadius.circular(6),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFEF2F2),
-                          border: Border.all(color: const Color(0xFFFECACA)),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: const [
-                            Icon(Icons.delete_outline, size: 13, color: Color(0xFFDC2626)),
-                            SizedBox(width: 3),
-                            Text(
-                              'Delete',
-                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFFDC2626)),
-                            ),
-                          ],
+                      // Delete Button (Screenshot 3)
+                      InkWell(
+                        onTap: widget.onDelete,
+                        borderRadius: BorderRadius.circular(6),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFEF2F2),
+                            border: Border.all(color: const Color(0xFFFECACA)),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: const [
+                              Icon(Icons.delete_outline, size: 13, color: Color(0xFFDC2626)),
+                              SizedBox(width: 2),
+                              Text(
+                                'Delete',
+                                style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFFDC2626)),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ],
             ),
