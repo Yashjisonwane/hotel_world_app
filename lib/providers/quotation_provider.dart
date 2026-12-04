@@ -298,10 +298,44 @@ class QuotationProvider extends ChangeNotifier {
   }
 
   // ---------------- CREATE / EDIT QUOTATION LOGIC ----------------
+  String _computeLocalNextNumber({String prefix = 'HW/26-27/'}) {
+    int maxSeq = 10000;
+    for (final q in _quotations) {
+      final numStr = q.quotationNumber.trim();
+      if (numStr.startsWith(prefix)) {
+        final tail = numStr.substring(prefix.length).replaceAll(RegExp(r'[^0-9]'), '');
+        final parsed = int.tryParse(tail);
+        if (parsed != null && parsed > maxSeq) {
+          maxSeq = parsed;
+        }
+      } else {
+        final match = RegExp(r'(\d+)$').firstMatch(numStr);
+        if (match != null) {
+          final parsed = int.tryParse(match.group(1)!);
+          if (parsed != null && parsed >= 10000 && parsed > maxSeq) {
+            maxSeq = parsed;
+          }
+        }
+      }
+    }
+    return '$prefix${(maxSeq + 1).toString().padLeft(4, '0')}';
+  }
+
+  Future<void> refreshNextQuotationNumber({String prefix = 'HW/26-27/'}) async {
+    final draftToken = _quotationNumber;
+    final nextFromServer = await _apiService.getNextQuotationNumber(prefix: prefix);
+    if (nextFromServer != null &&
+        nextFromServer.isNotEmpty &&
+        _editingQuotationId == null &&
+        _quotationNumber == draftToken) {
+      _quotationNumber = nextFromServer;
+      notifyListeners();
+    }
+  }
+
   void initNewQuotation({String prefix = 'HW/26-27/'}) {
     _editingQuotationId = null;
-    final randomSuffix = (1000 + (DateTime.now().millisecondsSinceEpoch % 9000)).toString();
-    _quotationNumber = '$prefix$randomSuffix';
+    _quotationNumber = _computeLocalNextNumber(prefix: prefix);
     _quotationDate = DateTime.now();
     _customerId = null;
     _customerName = 'Walk-in Customer';
@@ -343,6 +377,7 @@ class QuotationProvider extends ChangeNotifier {
     _items = [firstRow];
 
     notifyListeners();
+    refreshNextQuotationNumber(prefix: prefix);
   }
 
   void loadQuotationForEdit(Quotation q) {
@@ -787,8 +822,7 @@ class QuotationProvider extends ChangeNotifier {
   void duplicateQuotation(String quoteId, {String prefix = 'HW/26-27/'}) {
     final original = _quotations.firstWhere((q) => q.id == quoteId);
     _editingQuotationId = null;
-    final randomNum = (1000 + (DateTime.now().millisecondsSinceEpoch % 9000)).toString();
-    _quotationNumber = '$prefix$randomNum';
+    _quotationNumber = _computeLocalNextNumber(prefix: prefix);
     _quotationDate = DateTime.now();
     _customerId = original.customerId;
     _customerName = original.customerName;
@@ -837,18 +871,18 @@ class QuotationProvider extends ChangeNotifier {
     }).toList();
 
     notifyListeners();
+    refreshNextQuotationNumber(prefix: prefix);
   }
 
   Future<Quotation?> saveActiveQuotation({bool fallbackToLocal = true}) async {
     _isLoading = true;
     notifyListeners();
 
-    final localQuote = buildCurrentQuotation();
-
     if (_quotationNumber.trim().isEmpty) {
-      final randomSuffix = (1000 + (DateTime.now().millisecondsSinceEpoch % 9000)).toString();
-      _quotationNumber = 'HW/26-27/$randomSuffix';
+      _quotationNumber = (await _apiService.getNextQuotationNumber()) ?? _computeLocalNextNumber();
     }
+
+    final localQuote = buildCurrentQuotation();
 
     try {
       final payload = <String, dynamic>{

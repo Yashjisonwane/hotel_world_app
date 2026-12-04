@@ -29,6 +29,7 @@ class ApiConstants {
   static const String uploadProductPhoto = '/products/upload-photo';
 
   static const String quotations = '/quotations';
+  static const String quotationNextNumber = '/quotations/next-number';
   static const String customers = '/customers';
   static const String settings = '/settings';
   static const String uploadLogo = '/settings/upload-logo';
