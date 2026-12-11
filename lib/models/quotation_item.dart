@@ -1,6 +1,10 @@
 import 'dart:convert';
 
 class QuotationItem {
+  static int _nextLocalKey = 1;
+  static String generateLocalKey() => 'item_${_nextLocalKey++}';
+
+  final String localKey;
   String? id;
   int? productId;
   int serialNumber;
@@ -31,6 +35,7 @@ class QuotationItem {
   double? discountPercent;
 
   QuotationItem({
+    String? localKey,
     this.id,
     this.productId,
     this.serialNumber = 1,
@@ -59,7 +64,7 @@ class QuotationItem {
     this.marginPercent,
     this.mrp,
     this.discountPercent,
-  });
+  }) : localKey = localKey ?? generateLocalKey();
 
   /// Recalculates mathematical row values matching Hotel World web logic:
   /// NET. AMT = QTY * PRICE
@@ -181,6 +186,7 @@ class QuotationItem {
   }
 
   QuotationItem copyWith({
+    String? localKey,
     String? id,
     int? productId,
     int? serialNumber,
@@ -197,6 +203,7 @@ class QuotationItem {
     String? gstText,
     bool? isGstAdded,
     bool? isGstInclusive,
+    String? gstInclusiveText,
     double? netAmount,
     double? gstAmount,
     double? grossAmount,
@@ -212,6 +219,7 @@ class QuotationItem {
     bool clearDiscount = false,
   }) {
     return QuotationItem(
+      localKey: localKey ?? this.localKey,
       id: id ?? this.id,
       productId: productId ?? this.productId,
       serialNumber: serialNumber ?? this.serialNumber,
@@ -228,6 +236,7 @@ class QuotationItem {
       gstText: gstText ?? this.gstText,
       isGstAdded: isGstAdded ?? this.isGstAdded,
       isGstInclusive: isGstInclusive ?? this.isGstInclusive,
+      gstInclusiveText: gstInclusiveText ?? this.gstInclusiveText,
       netAmount: netAmount ?? this.netAmount,
       gstAmount: gstAmount ?? this.gstAmount,
       grossAmount: grossAmount ?? this.grossAmount,

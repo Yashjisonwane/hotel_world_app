@@ -56,16 +56,22 @@ class _GeneratePiDialogState extends State<GeneratePiDialog> {
 
   double _calculatePiTotal() {
     double total = 0.0;
+    final qGstMode = widget.quotation.gstMode;
     for (int i = 0; i < widget.quotation.items.length; i++) {
       if (_selected[i] == true) {
         final it = widget.quotation.items[i];
         final qty = double.tryParse(_qtyControllers[i]?.text ?? '') ?? it.quantity;
         final net = qty * it.price;
-        final gst = (net * it.gstRate) / 100;
+        final addGst = qGstMode != 'WITHOUT_GST' &&
+            qGstMode != 'DISPLAY_ONLY' &&
+            !it.isGstInclusive &&
+            it.isGstAdded &&
+            it.gstRate > 0;
+        final gst = addGst ? (net * it.gstRate) / 100 : 0.0;
         total += (net + gst);
       }
     }
-    return total;
+    return total.roundToDouble();
   }
 
   int _selectedCount() {
@@ -113,8 +119,10 @@ class _GeneratePiDialogState extends State<GeneratePiDialog> {
       if (!mounted) return;
 
       // Refresh list
-      await context.read<QuotationProvider>().fetchQuotations();
+      await context.read<QuotationProvider>().fetchQuotations(refresh: true);
 
+      if (!mounted) return;
+      final navigator = Navigator.of(context);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('✅ $_documentTitle created successfully!'),
@@ -122,12 +130,11 @@ class _GeneratePiDialogState extends State<GeneratePiDialog> {
         ),
       );
 
-      Navigator.pop(context); // Close dialog
+      navigator.pop(); // Close dialog safely before pushing preview
 
       if (res['proformaInvoice'] != null) {
         final newPi = Quotation.fromJson(res['proformaInvoice']);
-        Navigator.pushReplacement(
-          context,
+        navigator.push(
           MaterialPageRoute(builder: (_) => QuotationPreviewScreen(quotation: newPi)),
         );
       }

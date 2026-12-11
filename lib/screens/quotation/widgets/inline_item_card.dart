@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -235,7 +236,9 @@ class _InlineItemCardState extends State<InlineItemCard> {
       unit: _unit,
       price: price,
       mrp: mrpVal,
+      clearMrp: mrpVal == null,
       discountPercent: disc,
+      clearDiscount: disc == null,
       gstRate: isWithoutGst ? 0.0 : _gstRate,
       isGstAdded: isWithoutGst ? false : _isGstAdded,
       isGstInclusive: isWithoutGst ? false : widget.item.isGstInclusive,
@@ -489,13 +492,15 @@ class _InlineItemCardState extends State<InlineItemCard> {
     final baseRate = (widget.item.mrp != null && widget.item.mrp! > 0) ? widget.item.mrp! : widget.item.price;
     _discCtrl.text = '';
     _mrpCtrl.text = '';
-    _priceCtrl.text = baseRate.toStringAsFixed(2);
-    widget.onChanged(widget.item.copyWith(
-      discountPercent: 0,
-      mrp: null,
+    _priceCtrl.text = baseRate > 0 ? _formatNumber(baseRate) : '';
+    final cleared = widget.item.copyWith(
+      serialNumber: widget.index + 1,
+      clearDiscount: true,
+      clearMrp: true,
       price: baseRate,
-    ));
-    _notifyChange();
+    );
+    cleared.recalculate(overrideGstAdded: widget.gstMode == 'WITHOUT_GST' ? false : _isGstAdded);
+    widget.onChanged(cleared);
   }
 
   Future<void> _pickAndUploadPhoto(ImageSource source) async {
@@ -1266,17 +1271,29 @@ class _InlineItemCardState extends State<InlineItemCard> {
                                         border: Border.all(color: const Color(0xFF86EFAC)),
                                       ),
                                       clipBehavior: Clip.antiAlias,
-                                      child: (_imageUrl!.startsWith('http') || _imageUrl!.startsWith('/uploads') || _imageUrl!.startsWith('uploads/'))
-                                          ? Image.network(
-                                              ApiConstants.resolveImageUrl(_imageUrl, StorageService.getBackendUrl()),
-                                              fit: BoxFit.cover,
-                                              errorBuilder: (_, __, ___) => const Icon(Icons.broken_image, size: 18, color: Color(0xFF94A3B8)),
-                                            )
-                                          : Image.file(
-                                              File(_imageUrl!),
-                                              fit: BoxFit.cover,
-                                              errorBuilder: (_, __, ___) => const Icon(Icons.broken_image, size: 18, color: Color(0xFF94A3B8)),
-                                            ),
+                                      child: (_imageUrl!.startsWith('data:image') && _imageUrl!.contains(','))
+                                          ? (() {
+                                              try {
+                                                return Image.memory(
+                                                  base64Decode(_imageUrl!.split(',').last),
+                                                  fit: BoxFit.cover,
+                                                  errorBuilder: (_, __, ___) => const Icon(Icons.broken_image, size: 18, color: Color(0xFF94A3B8)),
+                                                );
+                                              } catch (_) {
+                                                return const Icon(Icons.broken_image, size: 18, color: Color(0xFF94A3B8));
+                                              }
+                                            })()
+                                          : (_imageUrl!.startsWith('http') || _imageUrl!.startsWith('/uploads') || _imageUrl!.startsWith('uploads/'))
+                                              ? Image.network(
+                                                  ApiConstants.resolveImageUrl(_imageUrl, StorageService.getBackendUrl()),
+                                                  fit: BoxFit.cover,
+                                                  errorBuilder: (_, __, ___) => const Icon(Icons.broken_image, size: 18, color: Color(0xFF94A3B8)),
+                                                )
+                                              : Image.file(
+                                                  File(_imageUrl!),
+                                                  fit: BoxFit.cover,
+                                                  errorBuilder: (_, __, ___) => const Icon(Icons.broken_image, size: 18, color: Color(0xFF94A3B8)),
+                                                ),
                                     ),
                                   ),
                                   const SizedBox(width: 8),

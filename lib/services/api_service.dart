@@ -353,6 +353,19 @@ class ApiService {
     }
   }
 
+  Future<String?> fetchNextQuotationNumber({String prefix = 'HW/26-27/'}) async {
+    try {
+      final res = await _dio.get(
+        '${ApiConstants.quotations}/next-number',
+        queryParameters: {'prefix': prefix},
+      );
+      if (res.data != null && res.data['success'] == true && res.data['nextNumber'] != null) {
+        return res.data['nextNumber'].toString().trim();
+      }
+    } catch (_) {}
+    return null;
+  }
+
   // ---------------- CUSTOMERS ----------------
   Future<List<Customer>> getCustomers({String? search}) async {
     try {

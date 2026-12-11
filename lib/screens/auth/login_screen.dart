@@ -293,7 +293,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                     children: [
                                       const Text(
-                                        'QUICK 1-CLICK LOGIN',
+                                        'QUICK STAFF EMAIL',
                                         style: TextStyle(
                                           fontSize: 10,
                                           fontWeight: FontWeight.bold,
@@ -302,7 +302,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                         ),
                                       ),
                                       Text(
-                                        'Tap to Login',
+                                        'Tap to Fill Email',
                                         style: TextStyle(
                                           fontSize: 9.5,
                                           color: Colors.grey.shade400,
@@ -316,8 +316,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                         ? null
                                         : () {
                                             _emailController.text = 'yash@gmail.com';
-                                            _passwordController.text = '112233';
-                                            _handleLogin();
+                                            _passwordController.clear();
                                           },
                                     borderRadius: BorderRadius.circular(8),
                                     child: Container(

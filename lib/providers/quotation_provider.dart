@@ -12,6 +12,7 @@ class QuotationProvider extends ChangeNotifier {
   final ApiService _apiService;
   List<Quotation> _quotations = [];
   bool _isLoading = false;
+  bool _isFetching = false;
   String _selectedStatus = 'ALL';
   String _searchQuery = '';
   int _currentPage = 1;
@@ -38,6 +39,7 @@ class QuotationProvider extends ChangeNotifier {
   String _gstMode = 'WITH_GST'; // 'WITH_GST' or 'WITHOUT_GST'
 
   List<QuotationItem> _items = [];
+  double _installationCharges = 0.0;
   double _packingCharges = 0.0;
   double _deliveryCharges = 0.0;
   double _previousCharges = 0.0;
@@ -103,26 +105,56 @@ class QuotationProvider extends ChangeNotifier {
 
   void replaceItemsIfSingleBlank(List<QuotationItem> newItems) {
     if (newItems.isEmpty) return;
+    final prepared = newItems.map((it) {
+      final copy = it.copyWith(localKey: QuotationItem.generateLocalKey());
+      copy.recalculate(overrideGstAdded: _gstMode == 'WITH_GST');
+      return copy;
+    }).toList();
     if (_items.isEmpty || (_items.length == 1 && _items[0].name.trim().isEmpty)) {
-      _items.clear();
-      for (var it in newItems) {
-        it.recalculate(overrideGstAdded: _gstMode == 'WITH_GST');
-        _items.add(it);
-      }
+      _items = prepared;
     } else {
-      for (var it in newItems) {
-        it.recalculate(overrideGstAdded: _gstMode == 'WITH_GST');
-        _items.add(it);
-      }
+      _items = [..._items, ...prepared];
     }
     _reindexItems();
     notifyListeners();
   }
 
   void _reindexItems() {
-    for (int i = 0; i < _items.length; i++) {
-      _items[i].serialNumber = i + 1;
+    _items = [
+      for (int i = 0; i < _items.length; i++)
+        _items[i].copyWith(serialNumber: i + 1),
+    ];
+  }
+
+  bool isValidSaveItem(QuotationItem it) {
+    return it.name.trim().isNotEmpty ||
+        it.price > 0 ||
+        (it.specification != null && it.specification!.trim().isNotEmpty) ||
+        it.installationCharge > 0;
+  }
+
+  List<QuotationItem> get validSaveItems => _items.where(isValidSaveItem).toList();
+
+  String _generateNextQuotationNumber({String prefix = 'HW/26-27/'}) {
+    final cleanPrefix = prefix.trim().isEmpty ? 'HW/26-27/' : prefix.trim();
+    int maxSeq = 0;
+    for (final q in _quotations) {
+      final qNum = q.quotationNumber.trim();
+      if (qNum.isEmpty) continue;
+      if (qNum.startsWith(cleanPrefix)) {
+        final rem = qNum.substring(cleanPrefix.length).replaceAll(RegExp(r'[^0-9]'), '');
+        final parsed = int.tryParse(rem);
+        if (parsed != null && parsed > maxSeq) maxSeq = parsed;
+      } else {
+        final match = RegExp(r'(\d+)$').firstMatch(qNum);
+        if (match != null) {
+          final parsed = int.tryParse(match.group(1)!);
+          if (parsed != null && parsed > maxSeq) maxSeq = parsed;
+        }
+      }
     }
+    final nextNum = maxSeq > 0 ? maxSeq + 1 : (_quotations.length + 1);
+    return '$cleanPrefix${nextNum.toString().padLeft(4, '0')}';
   }
 
   // Active Quotation Getters
@@ -164,8 +196,10 @@ class QuotationProvider extends ChangeNotifier {
     return _items.fold(0.0, (sum, it) => sum + it.gstAmount);
   }
 
+  double get quotationInstallationCharges => _installationCharges;
+
   double get totalInstallationAmt {
-    return _items.fold(0.0, (sum, it) => sum + it.installationCharge);
+    return _items.fold(0.0, (sum, it) => sum + it.installationCharge) + _installationCharges;
   }
 
   double get totalGrossAmt {
@@ -175,11 +209,14 @@ class QuotationProvider extends ChangeNotifier {
 
   double get finalAmount {
     final net = totalGrossAmt - _overallDiscount;
-    return net > 0 ? double.parse(net.toStringAsFixed(2)) : 0.0;
+    return net > 0 ? net.roundToDouble() : 0.0;
   }
 
   // ---------------- QUOTATION LIST METHODS ----------------
   Future<void> fetchQuotations({bool refresh = false}) async {
+    if (_isFetching) return;
+    _isFetching = true;
+
     if (refresh) {
       _currentPage = 1;
       if (_searchQuery.isNotEmpty) {
@@ -251,12 +288,23 @@ class QuotationProvider extends ChangeNotifier {
         status: _selectedStatus,
       );
       final List<Quotation> loaded = res['quotations'] as List<Quotation>;
-      if (refresh) {
+      if (refresh || _currentPage <= 1) {
         final serverNums = loaded.map((q) => q.quotationNumber).toSet();
+        final serverIds = loaded.map((q) => q.id).toSet();
         final stillUnsynced = _quotations
-            .where((q) => q.id.startsWith('LOCAL-') && !serverNums.contains(q.quotationNumber))
+            .where((q) => q.id.startsWith('LOCAL-') && !serverNums.contains(q.quotationNumber) && !serverIds.contains(q.id))
             .toList();
-        _quotations = [...stillUnsynced, ...loaded];
+        final seenIds = <String>{};
+        final seenNums = <String>{};
+        final merged = <Quotation>[];
+        for (final q in [...stillUnsynced, ...loaded]) {
+          if (seenIds.contains(q.id)) continue;
+          if (q.quotationNumber.trim().isNotEmpty && seenNums.contains(q.quotationNumber.trim())) continue;
+          seenIds.add(q.id);
+          if (q.quotationNumber.trim().isNotEmpty) seenNums.add(q.quotationNumber.trim());
+          merged.add(q);
+        }
+        _quotations = merged;
         if (_searchQuery.isEmpty && _selectedStatus == 'ALL') {
           StorageService.setString(
             StorageService.cacheQuotationsKey,
@@ -264,12 +312,18 @@ class QuotationProvider extends ChangeNotifier {
           );
         }
       } else {
-        _quotations.addAll(loaded);
+        final existingIds = _quotations.map((q) => q.id).toSet();
+        final existingNums = _quotations.map((q) => q.quotationNumber.trim()).where((s) => s.isNotEmpty).toSet();
+        final fresh = loaded.where((q) => !existingIds.contains(q.id) && !existingNums.contains(q.quotationNumber.trim())).toList();
+        if (fresh.isNotEmpty) {
+          _quotations = [..._quotations, ...fresh];
+        }
       }
       _totalCount = res['total'] ?? _quotations.length;
       _totalPages = res['totalPages'] ?? 1;
     } catch (_) {}
 
+    _isFetching = false;
     _isLoading = false;
     notifyListeners();
   }
@@ -300,8 +354,7 @@ class QuotationProvider extends ChangeNotifier {
   // ---------------- CREATE / EDIT QUOTATION LOGIC ----------------
   void initNewQuotation({String prefix = 'HW/26-27/'}) {
     _editingQuotationId = null;
-    final randomSuffix = (1000 + (DateTime.now().millisecondsSinceEpoch % 9000)).toString();
-    _quotationNumber = '$prefix$randomSuffix';
+    _quotationNumber = _generateNextQuotationNumber(prefix: prefix);
     _quotationDate = DateTime.now();
     _customerId = null;
     _customerName = 'Walk-in Customer';
@@ -318,6 +371,7 @@ class QuotationProvider extends ChangeNotifier {
     _rateGivenByPhone = null;
     _gstMode = 'WITH_GST';
     _items = [];
+    _installationCharges = 0.0;
     _packingCharges = 0.0;
     _deliveryCharges = 0.0;
     _previousCharges = 0.0;
@@ -343,6 +397,15 @@ class QuotationProvider extends ChangeNotifier {
     _items = [firstRow];
 
     notifyListeners();
+    syncNextQuotationNumber(prefix: prefix);
+  }
+
+  Future<void> syncNextQuotationNumber({String prefix = 'HW/26-27/'}) async {
+    final nextNum = await _apiService.fetchNextQuotationNumber(prefix: prefix);
+    if (nextNum != null && nextNum.isNotEmpty && _editingQuotationId == null) {
+      _quotationNumber = nextNum;
+      notifyListeners();
+    }
   }
 
   void loadQuotationForEdit(Quotation q) {
@@ -362,6 +425,10 @@ class QuotationProvider extends ChangeNotifier {
     _preparedByPhone = q.preparedByPhone;
     _rateGivenBy = q.rateGivenBy;
     _rateGivenByPhone = q.rateGivenByPhone;
+    final loadedItemsInst = q.items.fold(0.0, (s, it) => s + it.installationCharge);
+    _installationCharges = (q.installationCharges - loadedItemsInst) > 0
+        ? (q.installationCharges - loadedItemsInst)
+        : 0.0;
     _packingCharges = q.packingCharges;
     _deliveryCharges = q.deliveryCharges;
     _previousCharges = q.previousCharges;
@@ -439,30 +506,27 @@ class QuotationProvider extends ChangeNotifier {
 
   void selectProductForItem(int index, Product prod) {
     if (index >= 0 && index < _items.length) {
-      final it = _items[index];
-      it.productId = prod.id;
-      it.name = prod.name;
-      it.sku = prod.itemCode;
-      it.category = prod.category;
-      if (prod.unit.isNotEmpty) it.unit = prod.unit;
-      if (prod.sellingPrice > 0) it.price = prod.sellingPrice;
-      if (_gstMode == 'WITHOUT_GST') {
-        it.gstRate = 0.0;
-      } else {
-        it.gstRate = prod.taxRate;
-      }
-      if (prod.imageUrl != null && prod.imageUrl!.isNotEmpty) {
-        it.imageUrl = prod.imageUrl;
-      }
-      if (prod.specification != null && prod.specification!.isNotEmpty) {
-        it.specification = prod.specification;
-      } else if (prod.description != null && prod.description!.isNotEmpty) {
-        it.specification = prod.description;
-      }
-      if (prod.size != null && prod.size!.isNotEmpty) {
-        it.size = prod.size;
-      }
-      it.recalculate();
+      final prev = _items[index];
+      final specResolved = (prod.specification != null && prod.specification!.isNotEmpty)
+          ? prod.specification
+          : ((prod.description != null && prod.description!.isNotEmpty) ? prod.description : prev.specification);
+      final updated = prev.copyWith(
+        productId: prod.id,
+        name: prod.name,
+        sku: prod.itemCode,
+        category: prod.category,
+        unit: prod.unit.isNotEmpty ? prod.unit : prev.unit,
+        price: prod.sellingPrice > 0 ? prod.sellingPrice : prev.price,
+        gstRate: _gstMode == 'WITHOUT_GST' ? 0.0 : prod.taxRate,
+        imageUrl: (prod.imageUrl != null && prod.imageUrl!.isNotEmpty) ? prod.imageUrl : prev.imageUrl,
+        specification: specResolved,
+        size: (prod.size != null && prod.size!.isNotEmpty) ? prod.size : prev.size,
+      );
+      updated.recalculate();
+      _items = [
+        for (int i = 0; i < _items.length; i++)
+          if (i == index) updated else _items[i],
+      ];
       notifyListeners();
     }
   }
@@ -494,23 +558,33 @@ class QuotationProvider extends ChangeNotifier {
     _gstMode = mode;
     final shouldAdd = mode == 'WITH_GST';
     final isDisplayOnly = mode == 'DISPLAY_ONLY';
-    for (var it in _items) {
+    _items = _items.map((it) {
       if (isDisplayOnly) {
-        it.isGstAdded = false;
-        if (it.gstRate == 0 && !it.isGstInclusive) it.gstRate = 18.0;
-        it.gstAmount = 0.0;
-        it.recalculate(overrideGstAdded: false);
+        final copy = it.copyWith(
+          isGstAdded: false,
+          gstRate: (it.gstRate == 0 && !it.isGstInclusive) ? 18.0 : it.gstRate,
+          gstAmount: 0.0,
+        );
+        copy.recalculate(overrideGstAdded: false);
+        return copy;
       } else if (!shouldAdd) {
-        it.isGstAdded = false;
-        if (!it.isGstInclusive) it.gstRate = 0.0;
-        it.gstAmount = 0.0;
-        it.recalculate(overrideGstAdded: false);
+        final copy = it.copyWith(
+          isGstAdded: false,
+          gstRate: !it.isGstInclusive ? 0.0 : it.gstRate,
+          gstAmount: 0.0,
+        );
+        copy.recalculate(overrideGstAdded: false);
+        return copy;
       } else {
-        if (it.gstRate == 0) it.gstRate = 18.0;
-        it.isGstAdded = !it.isGstInclusive;
-        it.recalculate(overrideGstAdded: !it.isGstInclusive);
+        final nextRate = it.gstRate == 0 ? 18.0 : it.gstRate;
+        final copy = it.copyWith(
+          gstRate: nextRate,
+          isGstAdded: !it.isGstInclusive,
+        );
+        copy.recalculate(overrideGstAdded: !it.isGstInclusive);
+        return copy;
       }
-    }
+    }).toList();
     notifyListeners();
   }
 
@@ -624,17 +698,49 @@ class QuotationProvider extends ChangeNotifier {
       }
     }
     if (targetIdx < 0 || targetIdx >= _items.length) return;
-    final tmp = _items[index];
-    _items[index] = _items[targetIdx];
-    _items[targetIdx] = tmp;
+    final next = [..._items];
+    final tmp = next[index];
+    next[index] = next[targetIdx];
+    next[targetIdx] = tmp;
+    _items = next;
     _reindexItems();
     notifyListeners();
   }
 
   void clearAllSections() {
-    for (final it in _items) {
-      it.section = null;
-    }
+    _items = _items
+        .map((it) => QuotationItem(
+              localKey: it.localKey,
+              id: it.id,
+              productId: it.productId,
+              serialNumber: it.serialNumber,
+              name: it.name,
+              sku: it.sku,
+              category: it.category,
+              section: null,
+              specification: it.specification,
+              size: it.size,
+              quantity: it.quantity,
+              unit: it.unit,
+              price: it.price,
+              gstRate: it.gstRate,
+              gstText: it.gstText,
+              isGstAdded: it.isGstAdded,
+              isGstInclusive: it.isGstInclusive,
+              gstInclusiveText: it.gstInclusiveText,
+              netAmount: it.netAmount,
+              gstAmount: it.gstAmount,
+              grossAmount: it.grossAmount,
+              installationCharge: it.installationCharge,
+              imageUrl: it.imageUrl,
+              description: it.description,
+              hsnCode: it.hsnCode,
+              purchasePrice: it.purchasePrice,
+              marginPercent: it.marginPercent,
+              mrp: it.mrp,
+              discountPercent: it.discountPercent,
+            ))
+        .toList();
     notifyListeners();
   }
 
@@ -651,24 +757,86 @@ class QuotationProvider extends ChangeNotifier {
 
   void renameSection(String oldName, String newName) {
     final target = newName.trim().toUpperCase();
-    for (var it in _items) {
+    _items = _items.map((it) {
       final current = (it.section != null && it.section!.trim().isNotEmpty)
           ? it.section!.trim().toUpperCase()
           : '';
       if (current == oldName.toUpperCase()) {
-        it.section = target.isNotEmpty ? target : null;
+        return QuotationItem(
+          localKey: it.localKey,
+          id: it.id,
+          productId: it.productId,
+          serialNumber: it.serialNumber,
+          name: it.name,
+          sku: it.sku,
+          category: it.category,
+          section: target.isNotEmpty ? target : null,
+          specification: it.specification,
+          size: it.size,
+          quantity: it.quantity,
+          unit: it.unit,
+          price: it.price,
+          gstRate: it.gstRate,
+          gstText: it.gstText,
+          isGstAdded: it.isGstAdded,
+          isGstInclusive: it.isGstInclusive,
+          gstInclusiveText: it.gstInclusiveText,
+          netAmount: it.netAmount,
+          gstAmount: it.gstAmount,
+          grossAmount: it.grossAmount,
+          installationCharge: it.installationCharge,
+          imageUrl: it.imageUrl,
+          description: it.description,
+          hsnCode: it.hsnCode,
+          purchasePrice: it.purchasePrice,
+          marginPercent: it.marginPercent,
+          mrp: it.mrp,
+          discountPercent: it.discountPercent,
+        );
       }
-    }
+      return it;
+    }).toList();
     notifyListeners();
   }
 
   void deleteSection(String sectionName) {
     final target = sectionName.trim().toUpperCase();
-    for (var it in _items) {
+    _items = _items.map((it) {
       if ((it.section ?? '').trim().toUpperCase() == target) {
-        it.section = null;
+        return QuotationItem(
+          localKey: it.localKey,
+          id: it.id,
+          productId: it.productId,
+          serialNumber: it.serialNumber,
+          name: it.name,
+          sku: it.sku,
+          category: it.category,
+          section: null,
+          specification: it.specification,
+          size: it.size,
+          quantity: it.quantity,
+          unit: it.unit,
+          price: it.price,
+          gstRate: it.gstRate,
+          gstText: it.gstText,
+          isGstAdded: it.isGstAdded,
+          isGstInclusive: it.isGstInclusive,
+          gstInclusiveText: it.gstInclusiveText,
+          netAmount: it.netAmount,
+          gstAmount: it.gstAmount,
+          grossAmount: it.grossAmount,
+          installationCharge: it.installationCharge,
+          imageUrl: it.imageUrl,
+          description: it.description,
+          hsnCode: it.hsnCode,
+          purchasePrice: it.purchasePrice,
+          marginPercent: it.marginPercent,
+          mrp: it.mrp,
+          discountPercent: it.discountPercent,
+        );
       }
-    }
+      return it;
+    }).toList();
     notifyListeners();
   }
 
@@ -678,19 +846,23 @@ class QuotationProvider extends ChangeNotifier {
 
   void updateItem(int index, QuotationItem updated) {
     if (index >= 0 && index < _items.length) {
-      updated.recalculate();
-      _items[index] = updated;
+      final nextItem = updated.copyWith(serialNumber: index + 1);
+      nextItem.recalculate();
+      _items = [
+        for (int i = 0; i < _items.length; i++)
+          if (i == index) nextItem else _items[i],
+      ];
       notifyListeners();
     }
   }
 
   void removeItem(int index) {
     if (index >= 0 && index < _items.length) {
-      _items.removeAt(index);
-      // Re-index serial numbers
-      for (int i = 0; i < _items.length; i++) {
-        _items[i].serialNumber = i + 1;
-      }
+      _items = [
+        for (int i = 0; i < _items.length; i++)
+          if (i != index) _items[i],
+      ];
+      _reindexItems();
       notifyListeners();
     }
   }
@@ -699,6 +871,7 @@ class QuotationProvider extends ChangeNotifier {
     double? packing,
     double? delivery,
     double? previous,
+    double? installation,
     String? packingLabel,
     String? deliveryLabel,
     String? previousLabel,
@@ -707,6 +880,7 @@ class QuotationProvider extends ChangeNotifier {
     if (packing != null) _packingCharges = packing;
     if (delivery != null) _deliveryCharges = delivery;
     if (previous != null) _previousCharges = previous;
+    if (installation != null) _installationCharges = installation;
     if (packingLabel != null) _packingChargeLabel = packingLabel;
     if (deliveryLabel != null) _deliveryChargeLabel = deliveryLabel;
     if (previousLabel != null) _previousChargeLabel = previousLabel;
@@ -791,6 +965,11 @@ class QuotationProvider extends ChangeNotifier {
 
   /// Builds a complete in-memory Quotation model from active screen state
   Quotation buildCurrentQuotation() {
+    final filtered = validSaveItems;
+    final cleanItems = [
+      for (int i = 0; i < filtered.length; i++)
+        filtered[i].copyWith(serialNumber: i + 1),
+    ];
     return Quotation(
       id: _editingQuotationId ?? 'LOCAL-${DateTime.now().millisecondsSinceEpoch}',
       quotationNumber: _quotationNumber,
@@ -821,7 +1000,7 @@ class QuotationProvider extends ChangeNotifier {
       finalAmount: finalAmount,
       status: 'ACTIVE',
       gstMode: _gstMode,
-      items: List<QuotationItem>.from(_items),
+      items: cleanItems,
       terms: List<StandardTerm>.from(_terms),
       bankAccountId: _bankAccountId,
     );
@@ -829,10 +1008,11 @@ class QuotationProvider extends ChangeNotifier {
 
   /// Duplicates an existing quotation with a new quote number & date
   void duplicateQuotation(String quoteId, {String prefix = 'HW/26-27/'}) {
-    final original = _quotations.firstWhere((q) => q.id == quoteId);
+    final matchIdx = _quotations.indexWhere((q) => q.id == quoteId);
+    if (matchIdx == -1) return;
+    final original = _quotations[matchIdx];
     _editingQuotationId = null;
-    final randomNum = (1000 + (DateTime.now().millisecondsSinceEpoch % 9000)).toString();
-    _quotationNumber = '$prefix$randomNum';
+    _quotationNumber = _generateNextQuotationNumber(prefix: prefix);
     _quotationDate = DateTime.now();
     _customerId = original.customerId;
     _customerName = original.customerName;
@@ -862,6 +1042,10 @@ class QuotationProvider extends ChangeNotifier {
     _deliveryCharges = original.deliveryCharges;
     _packingCharges = original.packingCharges;
     _previousCharges = original.previousCharges;
+    final origItemsInst = original.items.fold(0.0, (s, it) => s + it.installationCharge);
+    _installationCharges = (original.installationCharges - origItemsInst) > 0
+        ? (original.installationCharges - origItemsInst)
+        : 0.0;
     _deliveryChargeLabel = original.deliveryChargeLabel;
     _packingChargeLabel = original.packingChargeLabel;
     _previousChargeLabel = original.previousChargeLabel;
@@ -870,29 +1054,61 @@ class QuotationProvider extends ChangeNotifier {
     _bankAccountId = original.bankAccountId ?? BankAccount.detectSelectedBankId(_terms, BankAccount.defaultAccounts());
 
     _items = original.items.map((it) {
-      final copy = it.copyWith(id: null);
-      if (_gstMode == 'WITHOUT_GST') {
-        copy.isGstAdded = false;
-        if (!copy.isGstInclusive) copy.gstRate = 0.0;
-        copy.gstAmount = 0.0;
-      }
+      final copy = QuotationItem(
+        localKey: QuotationItem.generateLocalKey(),
+        id: null,
+        productId: it.productId,
+        serialNumber: it.serialNumber,
+        name: it.name,
+        sku: it.sku,
+        category: it.category,
+        section: it.section,
+        specification: it.specification,
+        size: it.size,
+        quantity: it.quantity,
+        unit: it.unit,
+        price: it.price,
+        gstRate: (_gstMode == 'WITHOUT_GST' && !it.isGstInclusive) ? 0.0 : it.gstRate,
+        gstText: it.gstText,
+        isGstAdded: _gstMode == 'WITHOUT_GST' ? false : it.isGstAdded,
+        isGstInclusive: it.isGstInclusive,
+        gstInclusiveText: it.gstInclusiveText,
+        netAmount: it.netAmount,
+        gstAmount: _gstMode == 'WITHOUT_GST' ? 0.0 : it.gstAmount,
+        grossAmount: it.grossAmount,
+        installationCharge: it.installationCharge,
+        imageUrl: it.imageUrl,
+        description: it.description,
+        hsnCode: it.hsnCode,
+        purchasePrice: it.purchasePrice,
+        marginPercent: it.marginPercent,
+        mrp: it.mrp,
+        discountPercent: it.discountPercent,
+      );
       copy.recalculate(overrideGstAdded: _gstMode == 'WITHOUT_GST' ? false : copy.isGstAdded);
       return copy;
     }).toList();
 
     notifyListeners();
+    syncNextQuotationNumber(prefix: prefix);
   }
 
   Future<Quotation?> saveActiveQuotation({bool fallbackToLocal = true}) async {
+    final saveItems = validSaveItems;
+    if (saveItems.isEmpty) {
+      return null;
+    }
+
+    if (_quotationNumber.trim().isEmpty ||
+        (_editingQuotationId == null && _quotations.any((q) => q.quotationNumber.trim() == _quotationNumber.trim()))) {
+      final serverNext = await _apiService.fetchNextQuotationNumber();
+      _quotationNumber = (serverNext != null && serverNext.isNotEmpty) ? serverNext : _generateNextQuotationNumber();
+    }
+
     _isLoading = true;
     notifyListeners();
 
     final localQuote = buildCurrentQuotation();
-
-    if (_quotationNumber.trim().isEmpty) {
-      final randomSuffix = (1000 + (DateTime.now().millisecondsSinceEpoch % 9000)).toString();
-      _quotationNumber = 'HW/26-27/$randomSuffix';
-    }
 
     try {
       final payload = <String, dynamic>{
@@ -928,7 +1144,7 @@ class QuotationProvider extends ChangeNotifier {
         'hasGst': _gstMode != 'WITHOUT_GST',
         'gstEnabled': _gstMode != 'WITHOUT_GST',
         'showGstColumns': _gstMode != 'WITHOUT_GST',
-        'items': _items.map((it) => it.toJson()).toList(),
+        'items': localQuote.items.map((it) => it.toJson()).toList(),
         if (_terms.isNotEmpty) 'terms': _terms.map((t) => t.toJson()).toList(),
         'bankAccountId': _bankAccountId,
       };

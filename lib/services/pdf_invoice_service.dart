@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:pdf/pdf.dart';
@@ -81,7 +82,10 @@ class PdfInvoiceService {
         final rawUrl = it.imageUrl;
         if (rawUrl != null && rawUrl.isNotEmpty && !itemImages.containsKey(rawUrl)) {
           try {
-            if (rawUrl.startsWith('http') || rawUrl.startsWith('/uploads') || rawUrl.startsWith('uploads/')) {
+            if (rawUrl.startsWith('data:image') && rawUrl.contains(',')) {
+              final bytes = base64Decode(rawUrl.split(',').last);
+              itemImages[rawUrl] = pw.MemoryImage(bytes);
+            } else if (rawUrl.startsWith('http') || rawUrl.startsWith('/uploads') || rawUrl.startsWith('uploads/')) {
               final resolvedUrl = ApiConstants.resolveImageUrl(rawUrl, backendUrl);
               final res = await dio.get<List<int>>(resolvedUrl, options: Options(responseType: ResponseType.bytes));
               if (res.data != null) {
@@ -765,7 +769,16 @@ class PdfInvoiceService {
                       pw.Container(
                         padding: const pw.EdgeInsets.symmetric(vertical: 4, horizontal: 2),
                         alignment: pw.Alignment.center,
-                        child: pw.Text(it.gstRate == 0 ? (it.isGstInclusive ? '0% inc.' : '0%') : '${it.gstRate.toInt()}%', style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold)),
+                        child: pw.Text(
+                          it.isGstInclusive
+                              ? '${it.gstRate.toInt()}% Incl.'
+                              : (it.gstRate == 0
+                                  ? '0%'
+                                  : ((it.gstText ?? '').toLowerCase().contains('compulsory')
+                                      ? '${it.gstRate.toInt()}% COMP.'
+                                      : '${it.gstRate.toInt()}% Extra')),
+                          style: pw.TextStyle(fontSize: 7, fontWeight: pw.FontWeight.bold),
+                        ),
                       ),
                     pw.Container(
                       padding: const pw.EdgeInsets.symmetric(vertical: 4, horizontal: 4),
@@ -900,7 +913,7 @@ class PdfInvoiceService {
                     ),
 
                   // Additional charges rows (if any)
-                  if (quotation.packingCharges > 0 || quotation.deliveryCharges > 0 || quotation.previousCharges > 0 || quotation.overallDiscount > 0)
+                  if (quotation.installationCharges > 0 || quotation.packingCharges > 0 || quotation.deliveryCharges > 0 || quotation.previousCharges > 0 || quotation.overallDiscount > 0)
                     pw.Container(
                       decoration: const pw.BoxDecoration(
                         border: pw.Border(bottom: pw.BorderSide(color: PdfColors.black, width: 1)),
@@ -909,6 +922,9 @@ class PdfInvoiceService {
                       child: pw.Row(
                         mainAxisAlignment: pw.MainAxisAlignment.end,
                         children: [
+                          if (quotation.installationCharges > 0) ...[
+                            pw.Text('INSTALLATION: +$currSymbol${formatInteger(quotation.installationCharges)}   ', style: pw.TextStyle(fontSize: 7.5, color: PdfColor.fromHex('#0369A1'))),
+                          ],
                           if (quotation.packingCharges > 0) ...[
                             pw.Text('${quotation.packingChargeLabel}: +$currSymbol${formatInteger(quotation.packingCharges)}   ', style: const pw.TextStyle(fontSize: 7.5)),
                           ],

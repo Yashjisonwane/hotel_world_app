@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -75,6 +76,7 @@ class _CreateQuotationScreenState extends State<CreateQuotationScreen> {
       _deliveryCtrl.text = qp.deliveryCharges > 0 ? qp.deliveryCharges.toStringAsFixed(0) : '';
       _packingCtrl.text = qp.packingCharges > 0 ? qp.packingCharges.toStringAsFixed(0) : '';
       _previousCtrl.text = qp.previousCharges > 0 ? qp.previousCharges.toStringAsFixed(0) : '';
+      _instChargesCtrl.text = qp.quotationInstallationCharges > 0 ? qp.quotationInstallationCharges.toStringAsFixed(0) : '';
       _discountCtrl.text = qp.overallDiscount > 0 ? qp.overallDiscount.toStringAsFixed(0) : '';
 
       _deliveryLabelCtrl.text = qp.deliveryChargeLabel;
@@ -129,6 +131,7 @@ class _CreateQuotationScreenState extends State<CreateQuotationScreen> {
       delivery: double.tryParse(_deliveryCtrl.text) ?? 0.0,
       packing: double.tryParse(_packingCtrl.text) ?? 0.0,
       previous: double.tryParse(_previousCtrl.text) ?? 0.0,
+      installation: double.tryParse(_instChargesCtrl.text) ?? 0.0,
       deliveryLabel: _deliveryLabelCtrl.text.trim(),
       packingLabel: _packingLabelCtrl.text.trim(),
       previousLabel: _previousLabelCtrl.text.trim(),
@@ -221,21 +224,37 @@ class _CreateQuotationScreenState extends State<CreateQuotationScreen> {
               ),
               clipBehavior: Clip.antiAlias,
               child: InteractiveViewer(
-                child: (imageUrl.startsWith('http') || imageUrl.startsWith('/uploads') || imageUrl.startsWith('uploads/'))
-                    ? Image.network(
-                        ApiConstants.resolveImageUrl(imageUrl, StorageService.getBackendUrl()),
-                        fit: BoxFit.contain,
-                        errorBuilder: (_, __, ___) => const Center(
-                          child: Icon(Icons.broken_image, color: Colors.white, size: 60),
-                        ),
-                      )
-                    : Image.file(
-                        File(imageUrl),
-                        fit: BoxFit.contain,
-                        errorBuilder: (_, __, ___) => const Center(
-                          child: Icon(Icons.broken_image, color: Colors.white, size: 60),
-                        ),
-                      ),
+                child: (imageUrl.startsWith('data:image') && imageUrl.contains(','))
+                    ? (() {
+                        try {
+                          return Image.memory(
+                            base64Decode(imageUrl.split(',').last),
+                            fit: BoxFit.contain,
+                            errorBuilder: (_, __, ___) => const Center(
+                              child: Icon(Icons.broken_image, color: Colors.white, size: 60),
+                            ),
+                          );
+                        } catch (_) {
+                          return const Center(
+                            child: Icon(Icons.broken_image, color: Colors.white, size: 60),
+                          );
+                        }
+                      })()
+                    : (imageUrl.startsWith('http') || imageUrl.startsWith('/uploads') || imageUrl.startsWith('uploads/'))
+                        ? Image.network(
+                            ApiConstants.resolveImageUrl(imageUrl, StorageService.getBackendUrl()),
+                            fit: BoxFit.contain,
+                            errorBuilder: (_, __, ___) => const Center(
+                              child: Icon(Icons.broken_image, color: Colors.white, size: 60),
+                            ),
+                          )
+                        : Image.file(
+                            File(imageUrl),
+                            fit: BoxFit.contain,
+                            errorBuilder: (_, __, ___) => const Center(
+                              child: Icon(Icons.broken_image, color: Colors.white, size: 60),
+                            ),
+                          ),
               ),
             ),
             Positioned(
@@ -260,7 +279,7 @@ class _CreateQuotationScreenState extends State<CreateQuotationScreen> {
     _syncCharges();
 
     final qp = context.read<QuotationProvider>();
-    if (qp.items.isEmpty) {
+    if (qp.validSaveItems.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Kripya kam se kam 1 item quotation me add karein.'), backgroundColor: AppColors.error),
       );
@@ -290,7 +309,7 @@ class _CreateQuotationScreenState extends State<CreateQuotationScreen> {
     _syncCharges();
 
     final qp = context.read<QuotationProvider>();
-    if (qp.items.isEmpty) {
+    if (qp.validSaveItems.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Kripya kam se kam 1 item quotation me add karein.'), backgroundColor: AppColors.error),
       );
@@ -1124,7 +1143,7 @@ class _CreateQuotationScreenState extends State<CreateQuotationScreen> {
                 final hasAnyDisc = qp.items.any((x) => (x.discountPercent != null && x.discountPercent! > 0) || (x.mrp != null && x.mrp! > 0));
                 final hasAnySec = qp.items.any((x) => (x.section ?? '').trim().isNotEmpty);
                 return InlineItemCard(
-                  key: ValueKey(it.id ?? 'row_$idx'),
+                  key: ValueKey(it.localKey),
                   item: it,
                   index: idx,
                   isMachinery: isMachinery,

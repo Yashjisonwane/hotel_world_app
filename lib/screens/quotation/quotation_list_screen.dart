@@ -38,7 +38,7 @@ class _QuotationListScreenState extends State<QuotationListScreen> {
     // Auto-sync every 3.5 seconds so quotations created on Mobile Web or Desktop show up immediately
     _autoSyncTimer = Timer.periodic(const Duration(milliseconds: 3500), (timer) {
       if (mounted && _searchCtrl.text.trim().isEmpty) {
-        context.read<QuotationProvider>().fetchQuotations(refresh: false);
+        context.read<QuotationProvider>().fetchQuotations(refresh: true);
       }
     });
   }
