@@ -56,6 +56,7 @@ class SettingsProvider extends ChangeNotifier {
     notifyListeners();
     try {
       _settings = await _apiService.updateSettings(data);
+      StorageService.setString(StorageService.cacheSettingsKey, jsonEncode(_settings.toJson()));
       _isLoading = false;
       notifyListeners();
       return true;
@@ -63,6 +64,24 @@ class SettingsProvider extends ChangeNotifier {
       _isLoading = false;
       notifyListeners();
       return false;
+    }
+  }
+
+  Future<String?> uploadLogo(dynamic file) async {
+    _isLoading = true;
+    notifyListeners();
+    try {
+      final url = await _apiService.uploadLogo(file);
+      if (url != null && url.isNotEmpty) {
+        await loadSettings();
+      }
+      _isLoading = false;
+      notifyListeners();
+      return url;
+    } catch (_) {
+      _isLoading = false;
+      notifyListeners();
+      return null;
     }
   }
 }

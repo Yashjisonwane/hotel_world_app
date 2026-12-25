@@ -6,6 +6,7 @@ import '../../constants/app_colors.dart';
 import '../../models/quotation.dart';
 import '../../services/pricing_engine.dart';
 import '../../services/pdf_invoice_service.dart';
+import '../../providers/auth_provider.dart';
 import '../../providers/quotation_provider.dart';
 import '../../providers/settings_provider.dart';
 import 'create_quotation_screen.dart';
@@ -24,20 +25,26 @@ class _QuotationListScreenState extends State<QuotationListScreen> {
   Timer? _debounce;
   Timer? _autoSyncTimer;
   final DateFormat _dateFormat = DateFormat('dd/MM/yyyy');
-  String _selectedDocTab = 'ALL'; // 'ALL', 'QUOTATIONS', 'PI', 'PENDING'
+  String _selectedDocTab = 'ALL'; // 'ALL', 'QUOTATIONS', 'PI', 'PENDING', 'TRASH'
+  String _datePreset = 'ALL'; // 'ALL', 'TODAY', 'YESTERDAY', 'LAST_7_DAYS', 'THIS_MONTH', 'CUSTOM'
+  DateTimeRange? _customDateRange;
+  bool _sortNewestFirst = true;
+  String _selectedStaff = 'ALL';
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
-        context.read<QuotationProvider>().fetchQuotations(refresh: true);
+        final qp = context.read<QuotationProvider>();
+        qp.fetchQuotations(refresh: true);
+        qp.fetchDeletedQuotations();
       }
     });
 
     // Auto-sync every 3.5 seconds so quotations created on Mobile Web or Desktop show up immediately
     _autoSyncTimer = Timer.periodic(const Duration(milliseconds: 3500), (timer) {
-      if (mounted && _searchCtrl.text.trim().isEmpty) {
+      if (mounted && _searchCtrl.text.trim().isEmpty && _selectedDocTab != 'TRASH') {
         context.read<QuotationProvider>().fetchQuotations(refresh: true);
       }
     });
@@ -75,6 +82,47 @@ class _QuotationListScreenState extends State<QuotationListScreen> {
 
   bool _isOfficialQuoteDoc(Quotation q) {
     return !_isPiDoc(q) && !_isPendingDoc(q);
+  }
+
+  int _getTrashDaysLeft(Quotation q) {
+    final ref = q.updatedAt ?? q.createdAt ?? DateTime.now();
+    final elapsedMs = DateTime.now().difference(ref).inMilliseconds.clamp(0, 15 * 24 * 60 * 60 * 1000);
+    final remDays = ((15 * 24 * 60 * 60 * 1000 - elapsedMs) / (24 * 60 * 60 * 1000)).ceil();
+    return remDays.clamp(1, 15);
+  }
+
+  String _getStaffName(Quotation q) {
+    if ((q.preparedBy ?? '').trim().isNotEmpty) return q.preparedBy!.trim();
+    if ((q.rateGivenBy ?? '').trim().isNotEmpty) return q.rateGivenBy!.trim();
+    if ((q.createdByEmail ?? '').trim().isNotEmpty) return q.createdByEmail!.split('@').first;
+    return '';
+  }
+
+  bool _matchesDateFilter(Quotation q) {
+    if (_datePreset == 'ALL') return true;
+    final d = q.date.toLocal();
+    final now = DateTime.now();
+    final todayStart = DateTime(now.year, now.month, now.day);
+    final qDay = DateTime(d.year, d.month, d.day);
+    switch (_datePreset) {
+      case 'TODAY':
+        return qDay == todayStart;
+      case 'YESTERDAY':
+        final yest = todayStart.subtract(const Duration(days: 1));
+        return qDay == yest;
+      case 'LAST_7_DAYS':
+        final weekAgo = todayStart.subtract(const Duration(days: 6));
+        return !qDay.isBefore(weekAgo) && !qDay.isAfter(todayStart);
+      case 'THIS_MONTH':
+        return d.year == now.year && d.month == now.month;
+      case 'CUSTOM':
+        if (_customDateRange == null) return true;
+        final start = DateTime(_customDateRange!.start.year, _customDateRange!.start.month, _customDateRange!.start.day);
+        final end = DateTime(_customDateRange!.end.year, _customDateRange!.end.month, _customDateRange!.end.day);
+        return !qDay.isBefore(start) && !qDay.isAfter(end);
+      default:
+        return true;
+    }
   }
 
   String _getDisplayBadge(Quotation q) {
@@ -214,21 +262,38 @@ class _QuotationListScreenState extends State<QuotationListScreen> {
   @override
   Widget build(BuildContext context) {
     final qp = context.watch<QuotationProvider>();
+    final auth = context.watch<AuthProvider>();
     final settingsProv = context.watch<SettingsProvider>();
+    final canViewAll = auth.isAdmin || auth.canViewPreviousQuotations;
 
     // Compute document counts
     final allCount = qp.quotations.length;
     final quotesCount = qp.quotations.where(_isOfficialQuoteDoc).length;
     final piCount = qp.quotations.where(_isPiDoc).length;
     final pendingCount = qp.quotations.where(_isPendingDoc).length;
+    final trashCount = qp.deletedQuotations.length;
 
-    // Filter quotations by document tab
-    final displayedQuotations = qp.quotations.where((q) {
-      if (_selectedDocTab == 'QUOTATIONS') return _isOfficialQuoteDoc(q);
-      if (_selectedDocTab == 'PI') return _isPiDoc(q);
-      if (_selectedDocTab == 'PENDING') return _isPendingDoc(q);
+    final sourceList = _selectedDocTab == 'TRASH' ? qp.deletedQuotations : qp.quotations;
+    final staffOptions = sourceList.map(_getStaffName).where((s) => s.isNotEmpty).toSet().toList()..sort();
+
+    // Filter quotations by document tab, staff, date, and search (in Trash mode)
+    final qText = _searchCtrl.text.trim().toLowerCase();
+    final displayedQuotations = sourceList.where((q) {
+      if (_selectedDocTab == 'QUOTATIONS' && !_isOfficialQuoteDoc(q)) return false;
+      if (_selectedDocTab == 'PI' && !_isPiDoc(q)) return false;
+      if (_selectedDocTab == 'PENDING' && !_isPendingDoc(q)) return false;
+      if (_selectedDocTab == 'TRASH' && qText.isNotEmpty) {
+        final hay = '${q.quotationNumber} ${q.customerName} ${q.customerPhone ?? ''}'.toLowerCase();
+        if (!hay.contains(qText)) return false;
+      }
+      if (canViewAll && _selectedStaff != 'ALL') {
+        if (_getStaffName(q).toLowerCase() != _selectedStaff.toLowerCase()) return false;
+      }
+      if (!_matchesDateFilter(q)) return false;
       return true;
     }).toList();
+
+    displayedQuotations.sort((a, b) => _sortNewestFirst ? b.date.compareTo(a.date) : a.date.compareTo(b.date));
 
     return Scaffold(
       appBar: AppBar(
@@ -236,8 +301,16 @@ class _QuotationListScreenState extends State<QuotationListScreen> {
         title: const Text('QUOTATIONS'),
         actions: [
           IconButton(
+            icon: Icon(_sortNewestFirst ? Icons.arrow_downward : Icons.arrow_upward),
+            tooltip: _sortNewestFirst ? 'Newest First (Tap for Oldest)' : 'Oldest First (Tap for Newest)',
+            onPressed: () => setState(() => _sortNewestFirst = !_sortNewestFirst),
+          ),
+          IconButton(
             icon: const Icon(Icons.refresh),
-            onPressed: () => qp.fetchQuotations(refresh: true),
+            onPressed: () {
+              qp.fetchQuotations(refresh: true);
+              qp.fetchDeletedQuotations();
+            },
           ),
         ],
       ),
@@ -316,12 +389,103 @@ class _QuotationListScreenState extends State<QuotationListScreen> {
                         badgeBg: const Color(0xFFD97706),
                         badgeText: Colors.white,
                       ),
+                      _buildDocTabButton(
+                        tabId: 'TRASH',
+                        title: 'Trash / Deleted',
+                        count: trashCount,
+                        activeBorder: const Color(0xFFDC2626),
+                        activeBg: const Color(0xFFFEF2F2),
+                        activeText: const Color(0xFFB91C1C),
+                        badgeBg: const Color(0xFFDC2626),
+                        badgeText: Colors.white,
+                      ),
                     ],
                   ),
                 ),
                 const SizedBox(height: 8),
 
+                // Date Presets + Staff Filter row
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      if (canViewAll && staffOptions.isNotEmpty) ...[
+                        Container(
+                          margin: const EdgeInsets.only(right: 6),
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          decoration: BoxDecoration(
+                            color: _selectedStaff != 'ALL' ? const Color(0xFFEFF6FF) : Colors.white,
+                            border: Border.all(color: _selectedStaff != 'ALL' ? const Color(0xFF2563EB) : const Color(0xFFCBD5E1)),
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: DropdownButtonHideUnderline(
+                            child: DropdownButton<String>(
+                              value: _selectedStaff == 'ALL' || staffOptions.contains(_selectedStaff) ? _selectedStaff : 'ALL',
+                              isDense: true,
+                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF1E293B)),
+                              items: [
+                                const DropdownMenuItem(value: 'ALL', child: Text('All Staff')),
+                                ...staffOptions.map((s) => DropdownMenuItem(value: s, child: Text(s))),
+                              ],
+                              onChanged: (v) {
+                                if (v != null) setState(() => _selectedStaff = v);
+                              },
+                            ),
+                          ),
+                        ),
+                      ],
+                      ...[
+                        ('ALL', 'All Dates'),
+                        ('TODAY', 'Today'),
+                        ('YESTERDAY', 'Yesterday'),
+                        ('LAST_7_DAYS', 'Last 7 Days'),
+                        ('THIS_MONTH', 'This Month'),
+                        ('CUSTOM', 'Custom Date'),
+                      ].map((pair) {
+                        final isSel = _datePreset == pair.$1;
+                        return Padding(
+                          padding: const EdgeInsets.only(right: 6),
+                          child: ActionChip(
+                            label: Text(pair.$2),
+                            backgroundColor: isSel ? const Color(0xFFFEF3C7) : Colors.white,
+                            side: BorderSide(color: isSel ? const Color(0xFFD97706) : const Color(0xFFE2E8F0)),
+                            labelStyle: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: isSel ? FontWeight.w800 : FontWeight.w600,
+                              color: isSel ? const Color(0xFF92400E) : const Color(0xFF475569),
+                            ),
+                            visualDensity: VisualDensity.compact,
+                            onPressed: () async {
+                              if (pair.$1 == 'CUSTOM') {
+                                final picked = await showDateRangePicker(
+                                  context: context,
+                                  firstDate: DateTime(2023),
+                                  lastDate: DateTime(2030),
+                                  initialDateRange: _customDateRange,
+                                );
+                                if (picked != null) {
+                                  setState(() {
+                                    _customDateRange = picked;
+                                    _datePreset = 'CUSTOM';
+                                  });
+                                }
+                              } else {
+                                setState(() {
+                                  _datePreset = pair.$1;
+                                  _customDateRange = null;
+                                });
+                              }
+                            },
+                          ),
+                        );
+                      }),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 6),
+
                 // Status chips
+                if (_selectedDocTab != 'TRASH')
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: Row(
@@ -351,10 +515,20 @@ class _QuotationListScreenState extends State<QuotationListScreen> {
             ),
           ),
           const Divider(height: 1),
+          if (_selectedDocTab == 'TRASH')
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              color: const Color(0xFFFEF2F2),
+              child: const Text(
+                '🗑️ Deleted quotations 15 din tak safe rehti hain — uske baad apne aap delete ho jayengi.',
+                style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFF991B1B)),
+              ),
+            ),
 
           // Quotation List
           Expanded(
-            child: qp.isLoading && qp.quotations.isEmpty
+            child: qp.isLoading && displayedQuotations.isEmpty
                 ? const Center(child: CircularProgressIndicator(color: AppColors.primary500))
                 : displayedQuotations.isEmpty
                     ? Center(
@@ -363,28 +537,36 @@ class _QuotationListScreenState extends State<QuotationListScreen> {
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              const Icon(Icons.description_outlined, size: 54, color: AppColors.slate400),
+                              Icon(
+                                _selectedDocTab == 'TRASH' ? Icons.delete_outline : Icons.description_outlined,
+                                size: 54,
+                                color: AppColors.slate400,
+                              ),
                               const SizedBox(height: 12),
                               Text(
-                                _selectedDocTab == 'PI'
-                                    ? 'No Proforma Invoices Found'
-                                    : _selectedDocTab == 'PENDING'
-                                        ? 'No Pending Quotations Found'
-                                        : _selectedDocTab == 'QUOTATIONS'
-                                            ? 'No Official Quotations Found'
-                                            : 'No quotations found',
+                                _selectedDocTab == 'TRASH'
+                                    ? 'Trash Khali Hai (No Deleted Quotations)'
+                                    : _selectedDocTab == 'PI'
+                                        ? 'No Proforma Invoices Found'
+                                        : _selectedDocTab == 'PENDING'
+                                            ? 'No Pending Quotations Found'
+                                            : _selectedDocTab == 'QUOTATIONS'
+                                                ? 'No Official Quotations Found'
+                                                : 'No quotations found',
                                 style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                                 textAlign: TextAlign.center,
                               ),
                               const SizedBox(height: 6),
                               Text(
-                                _selectedDocTab == 'PI'
-                                    ? 'Abhi koi Proforma Invoice (PI) nahi bana hai.\nKisi bhi quotation par jakar "PI" button dabakar PI bana sakte hain.'
-                                    : _selectedDocTab == 'PENDING'
-                                        ? 'Abhi koi Pending / Balance Quotation nahi hai.'
-                                        : _selectedDocTab == 'QUOTATIONS'
-                                            ? 'Koi official quotation nahi mila.'
-                                            : 'No quotations match your current search criteria.',
+                                _selectedDocTab == 'TRASH'
+                                    ? 'Koi quotation delete karne par yahan 15 din tak dikhegi aur aap Restore kar sakenge.'
+                                    : _selectedDocTab == 'PI'
+                                        ? 'Abhi koi Proforma Invoice (PI) nahi bana hai.\nKisi bhi quotation par jakar "PI" button dabakar PI bana sakte hain.'
+                                        : _selectedDocTab == 'PENDING'
+                                            ? 'Abhi koi Pending / Balance Quotation nahi hai.'
+                                            : _selectedDocTab == 'QUOTATIONS'
+                                                ? 'Koi official quotation nahi mila.'
+                                                : 'No quotations match your current search criteria.',
                                 textAlign: TextAlign.center,
                                 style: const TextStyle(fontSize: 12, color: AppColors.slate500),
                               ),
@@ -442,20 +624,40 @@ class _QuotationListScreenState extends State<QuotationListScreen> {
                                             q.quotationNumber,
                                             style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
                                           ),
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                            decoration: BoxDecoration(
-                                              color: _getStatusBg(q),
-                                              borderRadius: BorderRadius.circular(4),
-                                            ),
-                                            child: Text(
-                                              _getDisplayBadge(q),
-                                              style: TextStyle(
-                                                fontSize: 10,
-                                                fontWeight: FontWeight.bold,
-                                                color: _getStatusColor(q),
+                                          Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              if (_selectedDocTab == 'TRASH') ...[
+                                                Container(
+                                                  margin: const EdgeInsets.only(right: 6),
+                                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                                  decoration: BoxDecoration(
+                                                    color: const Color(0xFFFEF2F2),
+                                                    borderRadius: BorderRadius.circular(4),
+                                                    border: Border.all(color: const Color(0xFFFECACA)),
+                                                  ),
+                                                  child: Text(
+                                                    '${_getTrashDaysLeft(q)}d left',
+                                                    style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFFB91C1C)),
+                                                  ),
+                                                ),
+                                              ],
+                                              Container(
+                                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                                decoration: BoxDecoration(
+                                                  color: _getStatusBg(q),
+                                                  borderRadius: BorderRadius.circular(4),
+                                                ),
+                                                child: Text(
+                                                  _getDisplayBadge(q),
+                                                  style: TextStyle(
+                                                    fontSize: 10,
+                                                    fontWeight: FontWeight.bold,
+                                                    color: _getStatusColor(q),
+                                                  ),
+                                                ),
                                               ),
-                                            ),
+                                            ],
                                           ),
                                         ],
                                       ),
@@ -481,6 +683,63 @@ class _QuotationListScreenState extends State<QuotationListScreen> {
                                         ],
                                       ),
                                       const SizedBox(height: 8),
+                                      if (_selectedDocTab == 'TRASH')
+                                        Row(
+                                          children: [
+                                            Expanded(
+                                              child: OutlinedButton.icon(
+                                                style: OutlinedButton.styleFrom(
+                                                  foregroundColor: const Color(0xFF15803D),
+                                                  backgroundColor: const Color(0xFFF0FDF4),
+                                                  side: const BorderSide(color: Color(0xFF86EFAC)),
+                                                ),
+                                                icon: const Icon(Icons.restore, size: 16),
+                                                label: const Text('Restore', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                                                onPressed: () async {
+                                                  final ok = await qp.restoreQuotation(q.id);
+                                                  if (context.mounted && ok) {
+                                                    ScaffoldMessenger.of(context).showSnackBar(
+                                                      SnackBar(content: Text('${q.quotationNumber} restored!'), backgroundColor: AppColors.success),
+                                                    );
+                                                  }
+                                                },
+                                              ),
+                                            ),
+                                            const SizedBox(width: 8),
+                                            Expanded(
+                                              child: OutlinedButton.icon(
+                                                style: OutlinedButton.styleFrom(
+                                                  foregroundColor: AppColors.error,
+                                                  backgroundColor: const Color(0xFFFEF2F2),
+                                                  side: const BorderSide(color: Color(0xFFFECACA)),
+                                                ),
+                                                icon: const Icon(Icons.delete_forever, size: 16),
+                                                label: const Text('Delete Forever', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                                                onPressed: () {
+                                                  showDialog(
+                                                    context: context,
+                                                    builder: (dCtx) => AlertDialog(
+                                                      title: const Text('Delete Permanently?'),
+                                                      content: Text('${q.quotationNumber} hamesha ke liye delete ho jayegi!'),
+                                                      actions: [
+                                                        TextButton(onPressed: () => Navigator.pop(dCtx), child: const Text('Cancel')),
+                                                        ElevatedButton(
+                                                          style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
+                                                          onPressed: () {
+                                                            qp.permanentDeleteQuotation(q.id);
+                                                            Navigator.pop(dCtx);
+                                                          },
+                                                          child: const Text('Delete Forever'),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  );
+                                                },
+                                              ),
+                                            ),
+                                          ],
+                                        )
+                                      else
                                       Row(
                                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                         children: [

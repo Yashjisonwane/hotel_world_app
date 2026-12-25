@@ -11,6 +11,7 @@ import '../services/storage_service.dart';
 class QuotationProvider extends ChangeNotifier {
   final ApiService _apiService;
   List<Quotation> _quotations = [];
+  List<Quotation> _deletedQuotations = [];
   bool _isLoading = false;
   bool _isFetching = false;
   String _selectedStatus = 'ALL';
@@ -68,6 +69,7 @@ class QuotationProvider extends ChangeNotifier {
 
   // Getters
   List<Quotation> get quotations => _quotations;
+  List<Quotation> get deletedQuotations => _deletedQuotations;
   bool get isLoading => _isLoading;
   String get selectedStatus => _selectedStatus;
   int get totalCount => _totalCount;
@@ -338,10 +340,23 @@ class QuotationProvider extends ChangeNotifier {
     await fetchQuotations(refresh: true);
   }
 
+  Future<void> fetchDeletedQuotations() async {
+    try {
+      final res = await _apiService.getQuotations(page: 1, limit: 150, status: 'DELETED');
+      _deletedQuotations = (res['quotations'] as List<Quotation>);
+      notifyListeners();
+    } catch (_) {}
+  }
+
   Future<void> deleteQuotation(String id) async {
     try {
+      final targetIdx = _quotations.indexWhere((q) => q.id == id || q.quotationNumber == id);
+      final target = targetIdx != -1 ? _quotations[targetIdx] : null;
       await _apiService.deleteQuotation(id);
       _quotations.removeWhere((q) => q.id == id || q.quotationNumber == id);
+      if (target != null && !_deletedQuotations.any((d) => d.id == target.id)) {
+        _deletedQuotations.insert(0, target);
+      }
       _totalCount = (_totalCount > 0) ? _totalCount - 1 : 0;
       StorageService.setString(
         StorageService.cacheQuotationsKey,
@@ -349,6 +364,39 @@ class QuotationProvider extends ChangeNotifier {
       );
       notifyListeners();
     } catch (_) {}
+  }
+
+  Future<bool> restoreQuotation(String id) async {
+    try {
+      final restored = await _apiService.restoreQuotation(id);
+      _deletedQuotations.removeWhere((q) => q.id == id || q.quotationNumber == id);
+      if (restored != null) {
+        _quotations.removeWhere((q) => q.id == restored.id);
+        _quotations.insert(0, restored);
+        _totalCount = _quotations.length;
+        StorageService.setString(
+          StorageService.cacheQuotationsKey,
+          jsonEncode(_quotations.map((q) => q.toJson()).toList()),
+        );
+      } else {
+        await fetchQuotations(refresh: true);
+      }
+      notifyListeners();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> permanentDeleteQuotation(String id) async {
+    try {
+      await _apiService.deleteQuotation(id, permanent: true);
+      _deletedQuotations.removeWhere((q) => q.id == id || q.quotationNumber == id);
+      notifyListeners();
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   // ---------------- CREATE / EDIT QUOTATION LOGIC ----------------
@@ -501,6 +549,11 @@ class QuotationProvider extends ChangeNotifier {
 
   void togglePresentationMode() {
     _presentationMode = _presentationMode == 'PHOTO' ? 'STANDARD' : 'PHOTO';
+    notifyListeners();
+  }
+
+  void setPresentationMode(String mode) {
+    _presentationMode = mode;
     notifyListeners();
   }
 

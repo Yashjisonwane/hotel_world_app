@@ -4,6 +4,8 @@ import '../../constants/app_colors.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../customers/customers_screen.dart';
+import '../inquiries/customer_inquiries_screen.dart';
+import '../showroom/showroom_manager_screen.dart';
 import '../settings/settings_screen.dart';
 import '../users/users_management_screen.dart';
 import '../auth/login_screen.dart';
@@ -144,6 +146,38 @@ class MoreHubScreen extends StatelessWidget {
                 );
               },
             ),
+            const SizedBox(height: 12),
+            _buildMenuCard(
+              context,
+              icon: Icons.inbox_rounded,
+              iconBg: const Color(0xFFFFFBEB),
+              iconColor: const Color(0xFFD97706),
+              title: 'Customer Requests',
+              subtitle: 'Public showroom inquiries & 1-click quotation creation',
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const CustomerInquiriesScreen()),
+                );
+              },
+            ),
+            if (auth.isAdmin || auth.canManageCatalog) ...[
+              const SizedBox(height: 12),
+              _buildMenuCard(
+                context,
+                icon: Icons.storefront_rounded,
+                iconBg: const Color(0xFFECFDF5),
+                iconColor: const Color(0xFF059669),
+                title: 'Showroom Manager',
+                subtitle: 'Manage showroom visibility, photos & AI spelling fix',
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const ShowroomManagerScreen()),
+                  );
+                },
+              ),
+            ],
             const SizedBox(height: 12),
 
             if (auth.isAdmin) ...[

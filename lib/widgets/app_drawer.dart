@@ -9,6 +9,8 @@ import '../screens/dashboard/dashboard_screen.dart';
 import '../screens/quotation/quotation_list_screen.dart';
 import '../screens/quotation/create_quotation_screen.dart';
 import '../screens/catalog/product_catalog_screen.dart';
+import '../screens/showroom/showroom_manager_screen.dart';
+import '../screens/inquiries/customer_inquiries_screen.dart';
 import '../screens/customers/customers_screen.dart';
 import '../screens/settings/settings_screen.dart';
 import '../screens/users/users_management_screen.dart';
@@ -151,6 +153,31 @@ class AppDrawer extends StatelessWidget {
                     Navigator.push(
                       context,
                       MaterialPageRoute(builder: (_) => const ProductCatalogScreen()),
+                    );
+                  },
+                ),
+                if (auth.isAdmin || auth.canManageCatalog)
+                  _buildDrawerItem(
+                    context,
+                    icon: Icons.storefront_outlined,
+                    title: 'Showroom Manager',
+                    onTap: () {
+                      Navigator.pop(context);
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const ShowroomManagerScreen()),
+                      );
+                    },
+                  ),
+                _buildDrawerItem(
+                  context,
+                  icon: Icons.inbox_outlined,
+                  title: 'Customer Requests',
+                  onTap: () {
+                    Navigator.pop(context);
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const CustomerInquiriesScreen()),
                     );
                   },
                 ),

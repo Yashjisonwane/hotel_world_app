@@ -1,9 +1,25 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import '../../constants/app_colors.dart';
 import '../../constants/api_constants.dart';
 import '../../models/company_settings.dart';
+import '../../providers/auth_provider.dart';
 import '../../providers/settings_provider.dart';
+import '../../services/api_service.dart';
+
+const List<Map<String, String>> _themePresets = [
+  {'name': 'Classic Black', 'bg': '#000000', 'text': '#E5A93C'},
+  {'name': 'Navy Slate', 'bg': '#0f172a', 'text': '#E5A93C'},
+  {'name': 'Royal Blue', 'bg': '#1e3a8a', 'text': '#ffffff'},
+  {'name': 'Dark Charcoal', 'bg': '#1e293b', 'text': '#E5A93C'},
+  {'name': 'Wine Maroon', 'bg': '#4a0404', 'text': '#fbbf24'},
+  {'name': 'Forest Green', 'bg': '#064e3b', 'text': '#fbbf24'},
+];
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -27,6 +43,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   bool _initialized = false;
   final List<Map<String, TextEditingController>> _bankCtrls = [];
+  List<StandardTerm> _terms = [];
+  String _headerBg = '#000000';
+  String _headerTextColor = '#E5A93C';
+  final _newTermCtrl = TextEditingController();
+  bool _newTermHasPrefix = true;
+  String _newTermColor = '#ffffff';
+  String _downloadingBackupFormat = '';
 
   void _initBankControllers(List<BankAccount> banks) {
     for (final map in _bankCtrls) {
@@ -66,6 +89,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _validityCtrl.text = s.defaultValidityDays.toString();
       _backendUrlCtrl.text = context.read<SettingsProvider>().backendUrl;
       _initBankControllers(s.bankAccounts);
+      _terms = s.standardTerms
+          .map((t) => StandardTerm(id: t.id, text: t.text, color: t.color, hasPrefix: t.hasPrefix))
+          .toList();
+      _headerBg = s.headerBg;
+      _headerTextColor = s.headerTextColor;
       _initialized = true;
     }
   }
@@ -88,6 +116,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _prefixCtrl.dispose();
     _validityCtrl.dispose();
     _backendUrlCtrl.dispose();
+    _newTermCtrl.dispose();
     super.dispose();
   }
 
@@ -109,6 +138,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
       'pan': _panCtrl.text.trim().toUpperCase(),
       'quotePrefix': _prefixCtrl.text.trim(),
       'defaultValidityDays': int.tryParse(_validityCtrl.text) ?? 15,
+      'headerBg': _headerBg,
+      'headerTextColor': _headerTextColor,
+      'standardTerms': _terms.map((t) => t.toJson()).toList(),
       'bankAccounts': _bankCtrls.map((m) => {
         'id': m['id']!.text.trim(),
         'label': '${m['accountHolder']!.text.trim()} (${m['bankName']!.text.trim()})',
@@ -133,9 +165,60 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
+  Future<void> _pickAndUploadLogo() async {
+    final picker = ImagePicker();
+    final picked = await picker.pickImage(source: ImageSource.gallery, maxWidth: 1200, imageQuality: 90);
+    if (picked == null || !mounted) return;
+    final url = await context.read<SettingsProvider>().uploadLogo(File(picked.path));
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(url != null ? 'Company logo uploaded!' : 'Logo upload failed'),
+          backgroundColor: url != null ? AppColors.success : AppColors.error,
+        ),
+      );
+    }
+  }
+
+  Future<void> _downloadCloudBackup(String format) async {
+    if (_downloadingBackupFormat.isNotEmpty) return;
+    setState(() => _downloadingBackupFormat = format);
+    try {
+      final bytes = await context.read<ApiService>().downloadDbBackup(format: format);
+      final dir = await getTemporaryDirectory();
+      final dateStamp = DateTime.now().toIso8601String().substring(0, 10);
+      final file = File('${dir.path}/hotel_world_tidb_backup_$dateStamp.$format');
+      await file.writeAsBytes(bytes, flush: true);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Backup ready: hotel_world_tidb_backup_$dateStamp.$format'), backgroundColor: AppColors.success),
+        );
+        await Share.shareXFiles([XFile(file.path)], text: 'Hotel World TiDB Cloud Backup ($dateStamp.$format)');
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Backup failed: $e'), backgroundColor: AppColors.error),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _downloadingBackupFormat = '');
+    }
+  }
+
+  Color _parseHexColor(String hex) {
+    final clean = hex.replaceAll('#', '').trim();
+    if (clean.length == 6) {
+      return Color(int.parse('FF$clean', radix: 16));
+    }
+    return Colors.black;
+  }
+
   @override
   Widget build(BuildContext context) {
     final settingsProv = context.watch<SettingsProvider>();
+    final auth = context.watch<AuthProvider>();
+    final logoUrl = ApiConstants.resolveImageUrl(settingsProv.settings.logoUrl, settingsProv.backendUrl);
 
     return Scaffold(
       appBar: AppBar(
@@ -318,6 +401,282 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
             ),
+
+            // LOGO & LETTERHEAD THEME COLORS
+            Card(
+              margin: const EdgeInsets.only(top: 16),
+              child: Padding(
+                padding: const EdgeInsets.all(16.0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Row(
+                      children: [
+                        Icon(Icons.palette_outlined, color: AppColors.primary600, size: 20),
+                        SizedBox(width: 8),
+                        Text('Logo & Letterhead Theme', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                      ],
+                    ),
+                    const Divider(height: 20),
+                    Row(
+                      children: [
+                        Container(
+                          width: 72,
+                          height: 54,
+                          padding: const EdgeInsets.all(4),
+                          decoration: BoxDecoration(
+                            color: _parseHexColor(_headerBg),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: AppColors.slate300),
+                          ),
+                          child: logoUrl.isNotEmpty
+                              ? CachedNetworkImage(imageUrl: logoUrl, fit: BoxFit.contain, errorWidget: (_, __, ___) => const Icon(Icons.image, color: Colors.white54))
+                              : Image.asset('assets/images/logo.png', fit: BoxFit.contain),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Wrap(
+                            spacing: 8,
+                            runSpacing: 6,
+                            children: [
+                              ElevatedButton.icon(
+                                onPressed: settingsProv.isLoading ? null : _pickAndUploadLogo,
+                                icon: const Icon(Icons.upload, size: 16),
+                                label: const Text('Upload Logo', style: TextStyle(fontSize: 12)),
+                              ),
+                              OutlinedButton(
+                                onPressed: () => settingsProv.saveSettings({'logoUrl': null}),
+                                child: const Text('Reset Default', style: TextStyle(fontSize: 12)),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    const Text('Letterhead Theme Color:', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: _themePresets.map((p) {
+                        final isSel = _headerBg.toLowerCase() == p['bg']!.toLowerCase();
+                        return ChoiceChip(
+                          avatar: CircleAvatar(backgroundColor: _parseHexColor(p['bg']!), radius: 8),
+                          label: Text(p['name']!, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
+                          selected: isSel,
+                          selectedColor: const Color(0xFFEFF6FF),
+                          onSelected: (_) {
+                            setState(() {
+                              _headerBg = p['bg']!;
+                              _headerTextColor = p['text']!;
+                            });
+                          },
+                        );
+                      }).toList(),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+            // STANDARD TERMS & CONDITIONS EDITOR
+            Card(
+              margin: const EdgeInsets.only(top: 16),
+              child: Padding(
+                padding: const EdgeInsets.all(16.0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Row(
+                      children: [
+                        Icon(Icons.article_outlined, color: AppColors.primary600, size: 20),
+                        SizedBox(width: 8),
+                        Text('Default Footer Terms / Notes', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                      ],
+                    ),
+                    const Divider(height: 20),
+                    ...List.generate(_terms.length, (i) {
+                      final t = _terms[i];
+                      return Container(
+                        margin: const EdgeInsets.only(bottom: 8),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF0F172A),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Row(
+                          children: [
+                            InkWell(
+                              onTap: () {
+                                setState(() {
+                                  _terms[i] = StandardTerm(id: t.id, text: t.text, color: t.color, hasPrefix: !t.hasPrefix);
+                                });
+                              },
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: t.hasPrefix ? const Color(0xFF1D4ED8) : Colors.white12,
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
+                                child: Text(t.hasPrefix ? 'NOTE:' : 'PLAIN', style: const TextStyle(color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.bold)),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: TextFormField(
+                                key: ValueKey('settings-term-${t.id}-$i'),
+                                initialValue: t.text,
+                                style: TextStyle(color: _parseHexColor(t.color), fontSize: 12, fontWeight: FontWeight.bold),
+                                cursorColor: const Color(0xFFE5A93C),
+                                decoration: const InputDecoration(
+                                  border: InputBorder.none,
+                                  enabledBorder: InputBorder.none,
+                                  focusedBorder: InputBorder.none,
+                                  isDense: true,
+                                  filled: false,
+                                  fillColor: Colors.transparent,
+                                  contentPadding: EdgeInsets.symmetric(vertical: 2),
+                                ),
+                                onChanged: (val) {
+                                  _terms[i] = StandardTerm(id: t.id, text: val, color: t.color, hasPrefix: t.hasPrefix);
+                                },
+                              ),
+                            ),
+                            IconButton(
+                              icon: const Icon(Icons.delete_outline, color: Color(0xFFF87171), size: 18),
+                              onPressed: () => setState(() => _terms.removeAt(i)),
+                            ),
+                          ],
+                        ),
+                      );
+                    }),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        InkWell(
+                          onTap: () => setState(() => _newTermHasPrefix = !_newTermHasPrefix),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                            decoration: BoxDecoration(
+                              color: _newTermHasPrefix ? const Color(0xFFEFF6FF) : AppColors.slate100,
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(color: _newTermHasPrefix ? const Color(0xFF3B82F6) : AppColors.slate300),
+                            ),
+                            child: Text(_newTermHasPrefix ? 'NOTE:' : 'Plain', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        InkWell(
+                          onTap: () {
+                            const palette = ['#ffffff', '#ef4444', '#fbbf24', '#22c55e'];
+                            final next = palette[(palette.indexOf(_newTermColor) + 1) % palette.length];
+                            setState(() => _newTermColor = next);
+                          },
+                          child: Container(
+                            width: 24,
+                            height: 24,
+                            decoration: BoxDecoration(
+                              color: _parseHexColor(_newTermColor),
+                              shape: BoxShape.circle,
+                              border: Border.all(color: AppColors.slate400, width: 1.5),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: TextField(
+                            controller: _newTermCtrl,
+                            decoration: const InputDecoration(hintText: 'Naya rule / note likhein...', isDense: true),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        IconButton(
+                          icon: const Icon(Icons.add_circle, color: AppColors.primary600, size: 28),
+                          onPressed: () {
+                            final txt = _newTermCtrl.text.trim();
+                            if (txt.isEmpty) return;
+                            setState(() {
+                              _terms.add(StandardTerm(
+                                id: 't-${DateTime.now().millisecondsSinceEpoch}',
+                                text: txt,
+                                color: _newTermColor,
+                                hasPrefix: _newTermHasPrefix,
+                              ));
+                              _newTermCtrl.clear();
+                            });
+                          },
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton(
+                        onPressed: settingsProv.isLoading ? null : _saveSettings,
+                        child: const Text('Save Theme & Terms'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+            // SUPER ADMIN ONLY: TiDB CLOUD BACKUP DOWNLOAD
+            if (auth.isSuperAdmin)
+              Card(
+                margin: const EdgeInsets.only(top: 16, bottom: 24),
+                child: Padding(
+                  padding: const EdgeInsets.all(16.0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Row(
+                        children: [
+                          Icon(Icons.storage_rounded, color: Color(0xFF0284C7), size: 20),
+                          SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'TiDB Cloud Database Backup (Super Admin)',
+                              style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      const Text(
+                        'Live TiDB Cloud se saare Products, Quotations, Customers, Customer Requests, Users aur Settings 1-tap me download karein.',
+                        style: TextStyle(fontSize: 12, color: AppColors.slate600),
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: ElevatedButton.icon(
+                              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF0284C7), foregroundColor: Colors.white),
+                              onPressed: _downloadingBackupFormat.isNotEmpty ? null : () => _downloadCloudBackup('sql'),
+                              icon: _downloadingBackupFormat == 'sql'
+                                  ? const SizedBox(width: 15, height: 15, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                                  : const Icon(Icons.download, size: 16),
+                              label: const Text('SQL (.sql)', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: _downloadingBackupFormat.isNotEmpty ? null : () => _downloadCloudBackup('json'),
+                              icon: _downloadingBackupFormat == 'json'
+                                  ? const SizedBox(width: 15, height: 15, child: CircularProgressIndicator(strokeWidth: 2))
+                                  : const Icon(Icons.data_object, size: 16),
+                              label: const Text('JSON (.json)', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
           ],
         ),
       ),

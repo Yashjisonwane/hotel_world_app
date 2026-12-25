@@ -5,6 +5,7 @@ import '../models/user.dart';
 import '../models/product.dart';
 import '../models/quotation.dart';
 import '../models/customer.dart';
+import '../models/customer_inquiry.dart';
 import '../models/company_settings.dart';
 import 'storage_service.dart';
 
@@ -140,6 +141,7 @@ class ApiService {
     String? search,
     String? category,
     String? sourceFile,
+    String? showroom,
   }) async {
     try {
       final query = <String, dynamic>{
@@ -149,6 +151,7 @@ class ApiService {
       if (search != null && search.trim().isNotEmpty) query['q'] = search.trim();
       if (category != null && category.isNotEmpty && category != 'ALL') query['category'] = category;
       if (sourceFile != null && sourceFile.isNotEmpty && sourceFile != 'ALL') query['file'] = sourceFile;
+      if (showroom != null && showroom.isNotEmpty && showroom != 'ALL') query['showroom'] = showroom;
 
       final res = await _dio.get(ApiConstants.products, queryParameters: query);
       if (res.data != null && res.data['products'] is List) {
@@ -270,6 +273,107 @@ class ApiService {
     return null;
   }
 
+  // ---------------- SHOWROOM MANAGER ----------------
+  Future<bool> toggleProductShowroom(int id, bool showInShowroom) async {
+    final res = await _dio.patch(
+      '${ApiConstants.products}/$id/showroom',
+      data: {'showInShowroom': showInShowroom},
+    );
+    return res.data['success'] == true;
+  }
+
+  Future<Product> updateShowroomDetails(int id, Map<String, dynamic> data) async {
+    final res = await _dio.patch(
+      '${ApiConstants.products}/$id/showroom-details',
+      data: data,
+    );
+    if (res.data['success'] == true && res.data['product'] != null) {
+      return Product.fromJson(Map<String, dynamic>.from(res.data['product']));
+    }
+    throw Exception(res.data['error'] ?? 'Failed to update showroom item');
+  }
+
+  Future<int> clearProductPhotos(List<int> productIds) async {
+    final res = await _dio.post(
+      '${ApiConstants.products}/clear-photos',
+      data: {'productIds': productIds},
+    );
+    if (res.data['success'] == true) {
+      return int.tryParse(res.data['clearedCount']?.toString() ?? '0') ?? productIds.length;
+    }
+    throw Exception(res.data['error'] ?? 'Failed to clear photos');
+  }
+
+  Future<Map<String, dynamic>> fixShowroomSpelling(String name) async {
+    final res = await _dio.post(
+      '${ApiConstants.products}/showroom-assist',
+      data: {'name': name, 'useAi': true},
+    );
+    if (res.data['success'] == true) {
+      return {
+        'fixedName': res.data['fixedName']?.toString() ?? name,
+        'wasFixed': res.data['wasFixed'] == true,
+      };
+    }
+    throw Exception(res.data['error'] ?? 'Spelling check failed');
+  }
+
+  Future<List<Map<String, String>>> findPhotoOptions({
+    required String name,
+    String category = '',
+    String customQuery = '',
+  }) async {
+    final res = await _dio.post(
+      '${ApiConstants.products}/photo-options',
+      data: {
+        'name': name,
+        'category': category,
+        if (customQuery.trim().isNotEmpty) 'customQuery': customQuery.trim(),
+      },
+    );
+    if (res.data['success'] == true) {
+      final List<Map<String, String>> out = [];
+      final seen = <String>{};
+      void addList(dynamic raw, String source) {
+        if (raw is! List) return;
+        for (final item in raw) {
+          if (item is Map) {
+            final url = (item['url'] ?? item['imageUrl'] ?? '').toString().trim();
+            final thumb = (item['thumb'] ?? item['thumbnail'] ?? url).toString().trim();
+            if (url.isNotEmpty && !seen.contains(url)) {
+              seen.add(url);
+              out.add({
+                'url': url,
+                'thumb': thumb,
+                'title': (item['title'] ?? item['name'] ?? '').toString(),
+                'source': source,
+              });
+            }
+          }
+        }
+      }
+      addList(res.data['catalogOptions'], 'Catalog');
+      addList(res.data['googleOptions'], 'Web');
+      return out;
+    }
+    throw Exception(res.data['error'] ?? 'Failed to load photo options');
+  }
+
+  Future<List<int>> downloadDbBackup({String format = 'sql'}) async {
+    final res = await _dio.get<List<int>>(
+      ApiConstants.downloadDbBackup,
+      queryParameters: {'format': format},
+      options: Options(
+        responseType: ResponseType.bytes,
+        receiveTimeout: const Duration(minutes: 3),
+      ),
+    );
+    if (res.data != null) {
+      return res.data!;
+    }
+    throw Exception('Failed to download cloud backup');
+  }
+
   // ---------------- QUOTATIONS ----------------
   Future<Map<String, dynamic>> getQuotations({
     int page = 1,
@@ -346,10 +450,53 @@ class ApiService {
     throw Exception(res.data?['error'] ?? 'Failed to generate Proforma Invoice');
   }
 
-  Future<void> deleteQuotation(String id) async {
-    final res = await _dio.delete('${ApiConstants.quotations}/$id');
+  Future<void> deleteQuotation(String id, {bool permanent = false}) async {
+    final res = await _dio.delete(
+      '${ApiConstants.quotations}/$id',
+      queryParameters: permanent ? {'permanent': 'true'} : null,
+    );
     if (res.data['success'] != true) {
       throw Exception(res.data['error'] ?? 'Failed to delete quotation');
+    }
+  }
+
+  Future<Quotation?> restoreQuotation(String id) async {
+    final res = await _dio.post('${ApiConstants.quotations}/$id/restore');
+    if (res.data['success'] == true) {
+      if (res.data['quotation'] != null) {
+        return Quotation.fromJson(Map<String, dynamic>.from(res.data['quotation']));
+      }
+      return null;
+    }
+    throw Exception(res.data['error'] ?? 'Failed to restore quotation');
+  }
+
+  // ---------------- CUSTOMER INQUIRIES ----------------
+  Future<List<CustomerInquiry>> getInquiries() async {
+    final res = await _dio.get(ApiConstants.inquiries, queryParameters: {'limit': 150});
+    if (res.data != null && res.data['inquiries'] is List) {
+      return (res.data['inquiries'] as List)
+          .whereType<Map>()
+          .map((e) => CustomerInquiry.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
+    }
+    return [];
+  }
+
+  Future<void> updateInquiryStatus(String id, String status) async {
+    final res = await _dio.patch(
+      '${ApiConstants.inquiries}/$id/status',
+      data: {'status': status},
+    );
+    if (res.data['success'] != true) {
+      throw Exception(res.data['error'] ?? 'Failed to update inquiry status');
+    }
+  }
+
+  Future<void> deleteInquiry(String id) async {
+    final res = await _dio.delete('${ApiConstants.inquiries}/$id');
+    if (res.data['success'] != true) {
+      throw Exception(res.data['error'] ?? 'Failed to delete inquiry');
     }
   }
 

@@ -180,6 +180,8 @@ class CompanySettings {
   final String? accountNumber;
   final String? ifscCode;
   final String? branch;
+  final String headerBg;
+  final String headerTextColor;
   final List<StandardTerm> standardTerms;
   final List<BankAccount> bankAccounts;
 
@@ -200,26 +202,43 @@ class CompanySettings {
     this.accountNumber,
     this.ifscCode,
     this.branch,
+    this.headerBg = '#000000',
+    this.headerTextColor = '#E5A93C',
     this.standardTerms = const [],
     this.bankAccounts = const [],
   });
 
   factory CompanySettings.fromJson(Map<String, dynamic> json) {
     List<StandardTerm> terms = [];
+    int termIdx = 0;
+    void addRawTerm(dynamic t) {
+      if (t is Map<String, dynamic>) {
+        terms.add(StandardTerm.fromJson(t));
+      } else if (t is Map) {
+        terms.add(StandardTerm.fromJson(Map<String, dynamic>.from(t)));
+      } else if (t != null) {
+        final str = t.toString().replaceFirst(RegExp(r'^\d+\.\s*'), '').trim();
+        if (str.isNotEmpty) {
+          final isRed = RegExp(r'EXTRA|FREIGHT|CHARGE', caseSensitive: false).hasMatch(str);
+          terms.add(StandardTerm(
+            id: 't-${termIdx++}',
+            text: str.replaceFirst(RegExp(r'^NOTE\s*:\s*', caseSensitive: false), '').trim(),
+            color: isRed ? '#ef4444' : '#ffffff',
+            hasPrefix: !isRed,
+          ));
+        }
+      }
+    }
     if (json['standardTerms'] != null && json['standardTerms'] is List) {
       for (var t in (json['standardTerms'] as List)) {
-        if (t is Map<String, dynamic>) {
-          terms.add(StandardTerm.fromJson(t));
-        } else if (t is Map) {
-          terms.add(StandardTerm.fromJson(Map<String, dynamic>.from(t)));
-        }
+        addRawTerm(t);
       }
     } else if (json['termsAndConditions'] != null) {
       try {
         final parsed = jsonDecode(json['termsAndConditions'].toString());
         if (parsed is Map && parsed['standardTerms'] is List) {
           for (var t in (parsed['standardTerms'] as List)) {
-            terms.add(StandardTerm.fromJson(Map<String, dynamic>.from(t)));
+            addRawTerm(t);
           }
         }
       } catch (_) {}
@@ -278,6 +297,8 @@ class CompanySettings {
       accountNumber: json['accountNumber']?.toString(),
       ifscCode: json['ifscCode']?.toString(),
       branch: json['branch']?.toString(),
+      headerBg: json['headerBg']?.toString() ?? '#000000',
+      headerTextColor: json['headerTextColor']?.toString() ?? '#E5A93C',
       standardTerms: terms,
       bankAccounts: banks,
     );
@@ -301,6 +322,8 @@ class CompanySettings {
       'accountNumber': accountNumber,
       'ifscCode': ifscCode,
       'branch': branch,
+      'headerBg': headerBg,
+      'headerTextColor': headerTextColor,
       'standardTerms': standardTerms.map((t) => t.toJson()).toList(),
       'bankAccounts': (bankAccounts.isNotEmpty ? bankAccounts : BankAccount.defaultAccounts()).map((b) => b.toJson()).toList(),
     };

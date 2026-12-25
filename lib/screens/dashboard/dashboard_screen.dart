@@ -14,6 +14,8 @@ import '../quotation/quotation_list_screen.dart';
 import '../quotation/quotation_preview_screen.dart';
 import '../catalog/product_catalog_screen.dart';
 import '../customers/customers_screen.dart';
+import '../showroom/showroom_manager_screen.dart';
+import '../inquiries/customer_inquiries_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -270,6 +272,40 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       },
                     ),
                   ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: _buildActionBtn(
+                      title: 'Customer Requests',
+                      icon: Icons.inbox_rounded,
+                      isPrimary: false,
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(builder: (_) => const CustomerInquiriesScreen()),
+                        );
+                      },
+                    ),
+                  ),
+                  if (auth.isAdmin || auth.canManageCatalog) ...[
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _buildActionBtn(
+                        title: 'Showroom Manager',
+                        icon: Icons.storefront_rounded,
+                        isPrimary: false,
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(builder: (_) => const ShowroomManagerScreen()),
+                          );
+                        },
+                      ),
+                    ),
+                  ],
                 ],
               ),
               const SizedBox(height: 24),

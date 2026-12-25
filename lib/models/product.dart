@@ -15,6 +15,7 @@ class Product {
   final String? size;
   final String? sourceFile;
   final bool inStock;
+  final bool showInShowroom;
 
   Product({
     required this.id,
@@ -33,6 +34,7 @@ class Product {
     this.size,
     this.sourceFile,
     this.inStock = true,
+    this.showInShowroom = true,
   });
 
   factory Product.fromJson(Map<String, dynamic> json) {
@@ -53,6 +55,7 @@ class Product {
       size: json['size']?.toString(),
       sourceFile: json['sourceFile']?.toString(),
       inStock: json['inStock'] != false,
+      showInShowroom: json['showInShowroom'] != false,
     );
   }
 
@@ -74,6 +77,47 @@ class Product {
       'size': size,
       'sourceFile': sourceFile,
       'inStock': inStock,
+      'showInShowroom': showInShowroom,
     };
+  }
+
+  Product copyWith({
+    int? id,
+    String? itemCode,
+    String? name,
+    String? category,
+    double? sellingPrice,
+    double? purchasePrice,
+    double? mrp,
+    String? unit,
+    double? taxRate,
+    String? hsnCode,
+    String? imageUrl,
+    String? description,
+    String? specification,
+    String? size,
+    String? sourceFile,
+    bool? inStock,
+    bool? showInShowroom,
+  }) {
+    return Product(
+      id: id ?? this.id,
+      itemCode: itemCode ?? this.itemCode,
+      name: name ?? this.name,
+      category: category ?? this.category,
+      sellingPrice: sellingPrice ?? this.sellingPrice,
+      purchasePrice: purchasePrice ?? this.purchasePrice,
+      mrp: mrp ?? this.mrp,
+      unit: unit ?? this.unit,
+      taxRate: taxRate ?? this.taxRate,
+      hsnCode: hsnCode ?? this.hsnCode,
+      imageUrl: imageUrl ?? this.imageUrl,
+      description: description ?? this.description,
+      specification: specification ?? this.specification,
+      size: size ?? this.size,
+      sourceFile: sourceFile ?? this.sourceFile,
+      inStock: inStock ?? this.inStock,
+      showInShowroom: showInShowroom ?? this.showInShowroom,
+    );
   }
 }
