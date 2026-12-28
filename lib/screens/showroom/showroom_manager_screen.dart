@@ -51,6 +51,7 @@ class _ShowroomManagerScreenState extends State<ShowroomManagerScreen> {
 
   final Set<int> _selectedIds = {};
   bool _isClearingPhotos = false;
+  bool _isBulkShowroomUpdating = false;
 
   @override
   void initState() {
@@ -213,6 +214,83 @@ class _ShowroomManagerScreenState extends State<ShowroomManagerScreen> {
       }
     } finally {
       if (mounted) setState(() => _isClearingPhotos = false);
+    }
+  }
+
+  Future<void> _bulkToggleShowroom(bool showInShowroom) async {
+    if (_selectedIds.isEmpty || _isBulkShowroomUpdating) return;
+    setState(() => _isBulkShowroomUpdating = true);
+    try {
+      final updated = await context.read<ApiService>().bulkSetShowroomVisibility(
+        productIds: _selectedIds.toList(),
+        showInShowroom: showInShowroom,
+      );
+      if (mounted) {
+        setState(() {
+          _products = _products.map((it) => _selectedIds.contains(it.id) ? it.copyWith(showInShowroom: showInShowroom) : it).toList();
+          _selectedIds.clear();
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(showInShowroom ? '$updated items Showroom ON ho gaye!' : '$updated items Showroom se hidden ho gaye!'),
+            backgroundColor: AppColors.success,
+          ),
+        );
+        if (_showroomFilter != 'ALL') {
+          _fetchProducts(page: _currentPage);
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error: $e'), backgroundColor: AppColors.error),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isBulkShowroomUpdating = false);
+    }
+  }
+
+  Future<void> _hideOldQuotationItems() async {
+    if (_isBulkShowroomUpdating) return;
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Hide Old Quotation Items?'),
+        content: const Text('Quotation se auto-create hue sabhi purane products ko Showroom se hide karein? (Ye Product Catalog mein safe rahenge.)'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Hide All'),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true || !mounted) return;
+    setState(() => _isBulkShowroomUpdating = true);
+    try {
+      final updated = await context.read<ApiService>().bulkSetShowroomVisibility(
+        scope: 'QUOTATION_ITEMS',
+        showInShowroom: false,
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(updated > 0 ? '$updated quotation items Showroom se hide ho gaye!' : 'Sabhi quotation items pehle se hidden hain.'),
+            backgroundColor: AppColors.success,
+          ),
+        );
+        _fetchProducts(page: 1);
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error: $e'), backgroundColor: AppColors.error),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isBulkShowroomUpdating = false);
     }
   }
 
@@ -700,11 +778,27 @@ class _ShowroomManagerScreenState extends State<ShowroomManagerScreen> {
       appBar: AppBar(
         title: Text('SHOWROOM ($_totalProducts)'),
         actions: [
-          if (_selectedIds.isNotEmpty)
+          if (_selectedIds.isNotEmpty) ...[
+            IconButton(
+              tooltip: 'Showroom ON (${_selectedIds.length})',
+              onPressed: _isBulkShowroomUpdating ? null : () => _bulkToggleShowroom(true),
+              icon: const Icon(Icons.visibility_outlined, color: Color(0xFF86EFAC)),
+            ),
+            IconButton(
+              tooltip: 'Hide Showroom (${_selectedIds.length})',
+              onPressed: _isBulkShowroomUpdating ? null : () => _bulkToggleShowroom(false),
+              icon: const Icon(Icons.visibility_off_outlined, color: Color(0xFFFDE68A)),
+            ),
             TextButton.icon(
               onPressed: _isClearingPhotos ? null : _bulkClearPhotos,
               icon: const Icon(Icons.hide_image_outlined, color: Color(0xFFFCA5A5), size: 18),
               label: Text('Clear (${_selectedIds.length})', style: const TextStyle(color: Color(0xFFFCA5A5), fontWeight: FontWeight.bold)),
+            ),
+          ] else
+            IconButton(
+              tooltip: 'Hide Old Quotation Items',
+              onPressed: _isBulkShowroomUpdating ? null : _hideOldQuotationItems,
+              icon: const Icon(Icons.layers_clear_outlined),
             ),
           IconButton(
             icon: const Icon(Icons.refresh),

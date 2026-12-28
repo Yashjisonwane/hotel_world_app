@@ -304,6 +304,25 @@ class ApiService {
     throw Exception(res.data['error'] ?? 'Failed to clear photos');
   }
 
+  Future<int> bulkSetShowroomVisibility({
+    List<int>? productIds,
+    bool showInShowroom = false,
+    String? scope,
+  }) async {
+    final res = await _dio.post(
+      '${ApiConstants.products}/bulk-showroom',
+      data: {
+        if (productIds != null && productIds.isNotEmpty) 'productIds': productIds,
+        if (scope != null && scope.isNotEmpty) 'scope': scope,
+        'showInShowroom': showInShowroom,
+      },
+    );
+    if (res.data['success'] == true) {
+      return int.tryParse(res.data['updatedCount']?.toString() ?? '0') ?? 0;
+    }
+    throw Exception(res.data['error'] ?? 'Bulk showroom update failed');
+  }
+
   Future<Map<String, dynamic>> fixShowroomSpelling(String name) async {
     final res = await _dio.post(
       '${ApiConstants.products}/showroom-assist',
