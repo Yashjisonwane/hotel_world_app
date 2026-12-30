@@ -1054,7 +1054,7 @@ class PdfInvoiceService {
                                 pw.SizedBox(height: 2),
                               ],
                               if (quotation.preparedBy != null && quotation.preparedBy!.isNotEmpty) ...[
-                                pw.Text('QUOTATION PREPARED BY:', style: const pw.TextStyle(color: PdfColors.grey400, fontSize: 6.5)),
+                                pw.Text('$docTitle PREPARED BY:', style: const pw.TextStyle(color: PdfColors.grey400, fontSize: 6.5)),
                                 pw.Text(
                                   quotation.preparedByPhone != null && quotation.preparedByPhone!.trim().isNotEmpty
                                       ? '${quotation.preparedBy!.trim()} (Mob: ${quotation.preparedByPhone!.trim()})'
