@@ -340,7 +340,7 @@ class PdfInvoiceService {
                     ),
                     child: pw.Center(
                       child: pw.Text(
-                        'ORDER & ESTIMATE / $docTitle',
+                        docTitle == 'QUOTATION' ? 'ORDER & ESTIMATE / QUOTATION' : docTitle,
                         style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold, letterSpacing: 1),
                       ),
                     ),
