@@ -35,6 +35,7 @@ class _CreateQuotationScreenState extends State<CreateQuotationScreen> {
   final _preparedByPhoneCtrl = TextEditingController();
   final _rateGivenByCtrl = TextEditingController();
   final _rateGivenByPhoneCtrl = TextEditingController();
+  final _rateGivenByLabelCtrl = TextEditingController(text: 'RATE GIVEN BY:');
 
   final _deliveryCtrl = TextEditingController(text: '0');
   final _packingCtrl = TextEditingController(text: '0');
@@ -72,6 +73,7 @@ class _CreateQuotationScreenState extends State<CreateQuotationScreen> {
       _preparedByPhoneCtrl.text = qp.preparedByPhone ?? '';
       _rateGivenByCtrl.text = qp.rateGivenBy ?? '';
       _rateGivenByPhoneCtrl.text = qp.rateGivenByPhone ?? '';
+      _rateGivenByLabelCtrl.text = qp.rateGivenByLabel;
 
       _deliveryCtrl.text = qp.deliveryCharges > 0 ? qp.deliveryCharges.toStringAsFixed(0) : '';
       _packingCtrl.text = qp.packingCharges > 0 ? qp.packingCharges.toStringAsFixed(0) : '';
@@ -103,6 +105,7 @@ class _CreateQuotationScreenState extends State<CreateQuotationScreen> {
     _preparedByPhoneCtrl.dispose();
     _rateGivenByCtrl.dispose();
     _rateGivenByPhoneCtrl.dispose();
+    _rateGivenByLabelCtrl.dispose();
     _deliveryCtrl.dispose();
     _packingCtrl.dispose();
     _previousCtrl.dispose();
@@ -893,7 +896,76 @@ class _CreateQuotationScreenState extends State<CreateQuotationScreen> {
                                           ),
                                         ),
                                       );
-                                    }).toList(),
+                                    }).toList()
+                                      ..add(
+                                        Padding(
+                                          padding: const EdgeInsets.only(right: 6),
+                                          child: InkWell(
+                                            onTap: () async {
+                                              final ctrl = TextEditingController(text: qp.documentTitle);
+                                              final edited = await showDialog<String>(
+                                                context: context,
+                                                builder: (ctx) => AlertDialog(
+                                                  title: const Text('Custom Heading / Title'),
+                                                  content: TextField(
+                                                    controller: ctrl,
+                                                    textCapitalization: TextCapitalization.characters,
+                                                    decoration: const InputDecoration(
+                                                      hintText: 'e.g. QUOTATION, PI, RETURN GOODS',
+                                                    ),
+                                                  ),
+                                                  actions: [
+                                                    TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+                                                    ElevatedButton(
+                                                      onPressed: () => Navigator.pop(ctx, ctrl.text.trim().toUpperCase()),
+                                                      child: const Text('Apply'),
+                                                    ),
+                                                  ],
+                                                ),
+                                              );
+                                              if (edited != null && edited.isNotEmpty) {
+                                                qp.setQuotationMeta(documentTitle: edited);
+                                              }
+                                            },
+                                            borderRadius: BorderRadius.circular(6),
+                                            child: Builder(
+                                              builder: (_) {
+                                                const presets = {'QUOTATION', 'PI', 'PROFORMA INVOICE', 'ESTIMATE'};
+                                                final upper = qp.documentTitle.trim().toUpperCase();
+                                                final isCustom = upper.isNotEmpty && !presets.contains(upper);
+                                                return Container(
+                                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                                  alignment: Alignment.center,
+                                                  decoration: BoxDecoration(
+                                                    color: isCustom ? const Color(0xFFEFF6FF) : AppColors.white,
+                                                    borderRadius: BorderRadius.circular(6),
+                                                    border: Border.all(
+                                                      color: isCustom ? const Color(0xFF2563EB) : const Color(0xFFCBD5E1),
+                                                      width: isCustom ? 1.5 : 1,
+                                                    ),
+                                                  ),
+                                                  child: Row(
+                                                    mainAxisSize: MainAxisSize.min,
+                                                    children: [
+                                                      Icon(Icons.edit, size: 12, color: isCustom ? const Color(0xFF1D4ED8) : const Color(0xFF475569)),
+                                                      const SizedBox(width: 4),
+                                                      Text(
+                                                        isCustom ? upper : 'CUSTOM',
+                                                        style: TextStyle(
+                                                          fontSize: 10.5,
+                                                          fontWeight: FontWeight.w900,
+                                                          color: isCustom ? const Color(0xFF1D4ED8) : const Color(0xFF475569),
+                                                          letterSpacing: 0.3,
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                );
+                                              },
+                                            ),
+                                          ),
+                                        ),
+                                      ),
                                   ),
                                 ),
                               ),
@@ -2065,7 +2137,12 @@ class _CreateQuotationScreenState extends State<CreateQuotationScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('Prepared By:', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF64748B))),
+                        Text(
+                          '${(qp.documentTitle.trim().isEmpty ? 'QUOTATION' : qp.documentTitle.trim()).toUpperCase()} PREPARED BY:',
+                          style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Color(0xFF64748B)),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                         const SizedBox(height: 3),
                         TextField(
                           controller: _preparedByCtrl,
@@ -2100,7 +2177,21 @@ class _CreateQuotationScreenState extends State<CreateQuotationScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('Rate Given By:', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF64748B))),
+                        TextField(
+                          controller: _rateGivenByLabelCtrl,
+                          textCapitalization: TextCapitalization.characters,
+                          style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: Color(0xFFB45309)),
+                          decoration: const InputDecoration(
+                            isDense: true,
+                            contentPadding: EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                            hintText: 'RATE GIVEN BY:',
+                            border: UnderlineInputBorder(borderSide: BorderSide(color: Color(0xFFF59E0B))),
+                          ),
+                          onChanged: (v) {
+                            final next = v.trim().isEmpty ? 'RATE GIVEN BY:' : v.toUpperCase();
+                            qp.setQuotationMeta(rateGivenByLabel: next);
+                          },
+                        ),
                         const SizedBox(height: 3),
                         TextField(
                           controller: _rateGivenByCtrl,

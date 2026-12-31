@@ -1044,7 +1044,12 @@ class PdfInvoiceService {
                             crossAxisAlignment: pw.CrossAxisAlignment.end,
                             children: [
                               if (quotation.rateGivenBy != null && quotation.rateGivenBy!.isNotEmpty) ...[
-                                pw.Text('RATE GIVEN BY:', style: const pw.TextStyle(color: PdfColors.grey400, fontSize: 6.5)),
+                                pw.Text(
+                                  quotation.rateGivenByLabel.trim().isNotEmpty
+                                      ? quotation.rateGivenByLabel.trim().toUpperCase()
+                                      : 'RATE GIVEN BY:',
+                                  style: const pw.TextStyle(color: PdfColors.grey400, fontSize: 6.5),
+                                ),
                                 pw.Text(
                                   quotation.rateGivenByPhone != null && quotation.rateGivenByPhone!.trim().isNotEmpty
                                       ? '${quotation.rateGivenBy!.trim()} (Mob: ${quotation.rateGivenByPhone!.trim()})'

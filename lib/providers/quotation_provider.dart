@@ -37,6 +37,7 @@ class QuotationProvider extends ChangeNotifier {
   String? _preparedByPhone;
   String? _rateGivenBy;
   String? _rateGivenByPhone;
+  String _rateGivenByLabel = 'RATE GIVEN BY:';
   String _gstMode = 'WITH_GST'; // 'WITH_GST' or 'WITHOUT_GST'
 
   List<QuotationItem> _items = [];
@@ -176,6 +177,7 @@ class QuotationProvider extends ChangeNotifier {
   String? get preparedByPhone => _preparedByPhone;
   String? get rateGivenBy => _rateGivenBy;
   String? get rateGivenByPhone => _rateGivenByPhone;
+  String get rateGivenByLabel => _rateGivenByLabel;
   String get gstMode => _gstMode;
 
   List<QuotationItem> get items => _items;
@@ -252,6 +254,7 @@ class QuotationProvider extends ChangeNotifier {
               'preparedByPhone': localQ.preparedByPhone,
               'rateGivenBy': localQ.rateGivenBy,
               'rateGivenByPhone': localQ.rateGivenByPhone,
+              'rateGivenByLabel': localQ.rateGivenByLabel,
               'totalNet': localQ.totalNet,
               'totalGst': localQ.totalGst,
               'installationCharges': localQ.installationCharges,
@@ -417,6 +420,7 @@ class QuotationProvider extends ChangeNotifier {
     _preparedByPhone = null;
     _rateGivenBy = null;
     _rateGivenByPhone = null;
+    _rateGivenByLabel = 'RATE GIVEN BY:';
     _gstMode = 'WITH_GST';
     _items = [];
     _installationCharges = 0.0;
@@ -473,6 +477,7 @@ class QuotationProvider extends ChangeNotifier {
     _preparedByPhone = q.preparedByPhone;
     _rateGivenBy = q.rateGivenBy;
     _rateGivenByPhone = q.rateGivenByPhone;
+    _rateGivenByLabel = q.rateGivenByLabel;
     final loadedItemsInst = q.items.fold(0.0, (s, it) => s + it.installationCharge);
     _installationCharges = (q.installationCharges - loadedItemsInst) > 0
         ? (q.installationCharges - loadedItemsInst)
@@ -594,6 +599,7 @@ class QuotationProvider extends ChangeNotifier {
     String? preparedByPhone,
     String? rateGivenBy,
     String? rateGivenByPhone,
+    String? rateGivenByLabel,
   }) {
     if (quotationNumber != null) _quotationNumber = quotationNumber;
     if (date != null) _quotationDate = date;
@@ -604,6 +610,7 @@ class QuotationProvider extends ChangeNotifier {
     if (preparedByPhone != null) _preparedByPhone = preparedByPhone;
     if (rateGivenBy != null) _rateGivenBy = rateGivenBy;
     if (rateGivenByPhone != null) _rateGivenByPhone = rateGivenByPhone;
+    if (rateGivenByLabel != null) _rateGivenByLabel = rateGivenByLabel;
     notifyListeners();
   }
 
@@ -1040,6 +1047,7 @@ class QuotationProvider extends ChangeNotifier {
       preparedByPhone: _preparedByPhone,
       rateGivenBy: _rateGivenBy,
       rateGivenByPhone: _rateGivenByPhone,
+      rateGivenByLabel: _rateGivenByLabel,
       totalNet: totalNetAmt,
       totalGst: totalGstAmt,
       installationCharges: totalInstallationAmt,
@@ -1080,6 +1088,7 @@ class QuotationProvider extends ChangeNotifier {
     _preparedByPhone = original.preparedByPhone ?? '';
     _rateGivenBy = original.rateGivenBy ?? '';
     _rateGivenByPhone = original.rateGivenByPhone ?? '';
+    _rateGivenByLabel = original.rateGivenByLabel;
 
     final isMachDup = original.quotationType == 'MACHINERY';
     final hasAddedDup = original.items.any((it) => it.isGstAdded && (it.gstAmount > 0 || it.gstRate > 0));
@@ -1181,6 +1190,7 @@ class QuotationProvider extends ChangeNotifier {
         'preparedByPhone': _preparedByPhone,
         'rateGivenBy': _rateGivenBy,
         'rateGivenByPhone': _rateGivenByPhone,
+        'rateGivenByLabel': _rateGivenByLabel,
         'totalNet': totalNetAmt,
         'totalGst': totalGstAmt,
         'installationCharges': totalInstallationAmt,
@@ -1232,6 +1242,7 @@ class QuotationProvider extends ChangeNotifier {
               preparedByPhone: savedFromServer.preparedByPhone,
               rateGivenBy: savedFromServer.rateGivenBy,
               rateGivenByPhone: savedFromServer.rateGivenByPhone,
+              rateGivenByLabel: savedFromServer.rateGivenByLabel,
               documentTitle: savedFromServer.documentTitle,
               createdById: savedFromServer.createdById,
               createdByEmail: savedFromServer.createdByEmail,

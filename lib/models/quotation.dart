@@ -28,6 +28,7 @@ class Quotation {
   final String? preparedByPhone;
   final String? rateGivenBy;
   final String? rateGivenByPhone;
+  final String rateGivenByLabel;
   final String documentTitle; // 'QUOTATION', 'ESTIMATE', 'PROFORMA INVOICE'
   final String? createdById;
   final String? createdByEmail;
@@ -76,6 +77,7 @@ class Quotation {
     this.preparedByPhone,
     this.rateGivenBy,
     this.rateGivenByPhone,
+    this.rateGivenByLabel = 'RATE GIVEN BY:',
     this.documentTitle = 'QUOTATION',
     this.createdById,
     this.createdByEmail,
@@ -154,6 +156,9 @@ class Quotation {
       preparedByPhone: json['preparedByPhone']?.toString(),
       rateGivenBy: json['rateGivenBy']?.toString(),
       rateGivenByPhone: json['rateGivenByPhone']?.toString(),
+      rateGivenByLabel: (json['rateGivenByLabel']?.toString().trim().isNotEmpty ?? false)
+          ? json['rateGivenByLabel'].toString().trim()
+          : 'RATE GIVEN BY:',
       documentTitle: json['documentTitle']?.toString() ?? 'QUOTATION',
       createdById: json['createdById']?.toString(),
       createdByEmail: json['createdByEmail']?.toString(),
@@ -215,6 +220,7 @@ class Quotation {
       'preparedByPhone': preparedByPhone,
       'rateGivenBy': rateGivenBy,
       'rateGivenByPhone': rateGivenByPhone,
+      'rateGivenByLabel': rateGivenByLabel,
       'documentTitle': documentTitle,
       'createdById': createdById,
       'createdByEmail': createdByEmail,
